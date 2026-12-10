@@ -1,0 +1,14 @@
+{
+  "name": "nyc-housing-violations",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "start": "python3 -m http.server 8000 --directory site",
+    "prototype": "python3 scripts/server.py",
+    "stage": "python3 -m pipeline.stage",
+    "audit": "python3 -m pipeline.audit",
+    "explore": "python3 -m pipeline.explore",
+    "export": "python3 -m pipeline.export_site",
+    "export:notices": "python3 -m pipeline.export_site --notices"
+  }
+}

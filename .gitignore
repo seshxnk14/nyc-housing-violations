@@ -10,7 +10,6 @@ __pycache__/
 .Python
 build/
 develop-eggs/
-dist/
 downloads/
 eggs/
 .eggs/
@@ -169,8 +168,8 @@ conda-meta/
 # Rope project settings
 .ropeproject
 
-# mkdocs/Zensical documentation
-/site
+# mkdocs/Zensical documentation would use /site — this project's dashboard lives in site/
+# and must be tracked. Large notice shards stay ignored below.
 
 # mypy
 .mypy_cache/
@@ -221,3 +220,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project rules -----------------------------------------------------------
+# Raw sources and generated databases are never committed.
+node_modules/
+/data/
+/raw/
+*.sqlite
+*.sqlite-*
+*.jsonl.gz
+*.csv
+*.zip
+.DS_Store
+# Small audit tables and official reference files are part of the record.
+!reports/**/*.csv
+!reference/**
+
+# Dashboard site/ is committed. Notice shards (~300 MB) are not — rebuild with:
+#   python3 -m pipeline.export_site --notices
+site/data/notices/
+site/**/.DS_Store

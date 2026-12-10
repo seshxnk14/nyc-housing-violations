@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Which NYC Rental Buildings Need Another Inspection?</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div>
+      <p class="eyebrow">NYC Housing Violation Histories</p>
+      <h1>Which NYC Rental Buildings Need Another Inspection?</h1>
+    </div>
+    <button type="button" id="defs-btn" class="ghost" aria-expanded="false" aria-controls="defs">Definitions</button>
+  </header>
+
+  <aside id="defs" class="defs" hidden>
+    <p><strong>Open</strong> means the record is marked open in the 30 Nov 2026 snapshot. It is not proof that a hazard is present today.</p>
+    <p><strong>Eligible buildings</strong> are active HPD buildings with 3 or more apartments. Rates use apartment counts (<code>legalclassa</code>) only.</p>
+    <p><strong>Last 5 years</strong> means inspection dates after 30 Nov 2021 through 30 Nov 2026. History charts start at 1 Oct 2012, when HPD’s published file begins.</p>
+    <p>A rate is not the share of apartments affected. Multiple records can concern one unit or shared spaces.</p>
+  </aside>
+
+  <section class="controls" aria-label="Filters">
+    <label>Measure
+      <select id="measure">
+        <option value="rate_c_5y">Open Class C · last 5 years · per 100 apartments</option>
+        <option value="open_c_5y">Open Class C · last 5 years · count</option>
+        <option value="rate_c">Open Class C · any age · per 100 apartments</option>
+        <option value="open_c">Open Class C · any age · count</option>
+        <option value="rate_bc_5y">Open B+C · last 5 years · per 100 apartments</option>
+      </select>
+    </label>
+    <label>Borough
+      <select id="borough">
+        <option value="">All NYC</option>
+      </select>
+    </label>
+    <label class="grow">Find building
+      <input id="search" type="search" placeholder="Address or building ID" autocomplete="off">
+    </label>
+    <button type="button" id="reset" class="ghost">Reset</button>
+  </section>
+
+  <div id="chips" class="chips" aria-live="polite"></div>
+  <p id="status" class="status" role="status">Loading citywide data…</p>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <main id="main">
+    <section class="grid">
+      <article class="panel" id="map-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">01 / Citywide</p>
+            <h2>Neighborhood backlog</h2>
+          </div>
+          <p id="map-legend" class="legend"></p>
+        </div>
+        <svg id="map" viewBox="0 0 640 640" role="img" aria-label="New York City neighborhood map"></svg>
+        <p id="map-note" class="hint">Click a neighborhood to focus the building plot. City rate stays visible for comparison.</p>
+      </article>
+
+      <article class="panel" id="plot-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">02 / Buildings</p>
+            <h2>Count versus rate</h2>
+          </div>
+          <div class="kpis" id="kpis"></div>
+        </div>
+        <div class="plot-toolbar" role="toolbar" aria-label="Scatterplot zoom">
+          <button type="button" id="zoom-in" class="ghost" title="Zoom in">Zoom in</button>
+          <button type="button" id="zoom-out" class="ghost" title="Zoom out">Zoom out</button>
+          <button type="button" id="zoom-brush" class="ghost" title="Zoom to brushed points" disabled>Zoom to brush</button>
+          <button type="button" id="zoom-reset" class="ghost" title="Reset zoom" disabled>Reset zoom</button>
+        </div>
+        <div id="plot-wrap">
+          <canvas id="plot" width="640" height="420" aria-label="Building scatterplot"></canvas>
+          <div id="plot-tooltip" class="tooltip" hidden></div>
+          <div id="brush-rect" class="brush-rect" hidden></div>
+        </div>
+        <p class="hint">Each point is one eligible building with ≥1 open Class C (5y). X = backlog count, Y = rate per 100 apts (log–log). <strong>Scroll</strong> zooms · <strong>drag</strong> brushes (pans when zoomed) · <strong>Shift-drag</strong> always brushes · click selects.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Building</th>
+                <th>Apts</th>
+                <th>Open C (5y)</th>
+                <th>Per 100</th>
+              </tr>
+            </thead>
+            <tbody id="top-rows"></tbody>
+          </table>
+          <p class="hint">Highest rates among buildings with ≥20 apartments in the current view.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="panel" id="detail-panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">03 / Selected building</p>
+          <h2 id="detail-title">Select a building</h2>
+          <p id="detail-meta" class="meta">Its place in the distribution, inspection history, and notices will appear here.</p>
+        </div>
+        <button type="button" id="clear-building" class="ghost" hidden>Clear building</button>
+      </div>
+      <div id="detail-body" hidden>
+        <div class="detail-grid">
+          <div>
+            <h3>Compared with buildings in view (≥20 apartments)</h3>
+            <canvas id="context" width="520" height="160" aria-label="Rate distribution with selected building"></canvas>
+            <p id="percentile" class="meta"></p>
+          </div>
+          <div id="detail-metrics" class="detail-metrics"></div>
+        </div>
+        <h3>Inspection-date history since 1 Oct 2012</h3>
+        <p class="hint">Bar height is records documented that day. Pre-2012 dates are omitted because the published file is not a complete history before then.</p>
+        <div id="timeline" class="timeline"></div>
+        <p id="date-detail" class="meta" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="panel" id="evidence-panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">04 / Evidence</p>
+          <h2>Original notices</h2>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-open-c" aria-selected="true">Open Class C</button>
+          <button type="button" role="tab" id="tab-all" aria-selected="false">All notices</button>
+        </div>
+      </div>
+      <div id="notices" class="notices">
+        <p class="empty">Select a building to load notices for this snapshot.</p>
+      </div>
+      <div class="pager">
+        <button type="button" id="notice-prev" disabled>Previous</button>
+        <span id="notice-page"></span>
+        <button type="button" id="notice-next" disabled>Next</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Snapshot 30 Nov 2026 · Sources:
+    <a href="https://data.cityofnewyork.us/d/wvxf-dwi5" target="_blank" rel="noopener">HPD violations</a>,
+    <a href="https://data.cityofnewyork.us/d/kj4p-ruqc" target="_blank" rel="noopener">HPD buildings</a>,
+    <a href="https://data.cityofnewyork.us/d/9nt8-h7nd" target="_blank" rel="noopener">2020 NTAs</a>.
+    Open status is administrative, not a safety ranking.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
