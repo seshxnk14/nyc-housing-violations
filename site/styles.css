@@ -185,10 +185,75 @@ button[aria-selected="true"] {
 .kpis { display: grid; gap: 0.2rem; text-align: right; }
 .kpis strong { color: var(--ink); font-size: 1.05rem; }
 
-#map { width: 100%; height: auto; background: #eef2f0; border: 1px solid var(--line); }
-.nta { stroke: #fff; stroke-width: 0.6; cursor: pointer; }
-.nta:hover, .nta.active { stroke: var(--ink); stroke-width: 1.4; }
-.nta.selected { stroke: var(--select); stroke-width: 2; }
+#map-wrap { position: relative; }
+#map { width: 100%; height: auto; background: #eef2f0; border: 1px solid var(--line); display: block; }
+.nta { stroke: #fff; stroke-width: 0.55; cursor: pointer; vector-effect: non-scaling-stroke; }
+.nta:hover { stroke: var(--ink); stroke-width: 1.5; }
+.nta.zero { stroke: #8a8580; stroke-width: 0.7; }
+.nta.missing { stroke: #9a958c; stroke-dasharray: 2 1.5; }
+.nta.excluded {
+  stroke: #c5c0b6;
+  stroke-width: 0.5;
+  stroke-dasharray: 3 2;
+}
+.nta.selected {
+  stroke: var(--select);
+  stroke-width: 2.6;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0 0.5px #fff);
+}
+.map-legend {
+  margin-top: 0.55rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.map-legend-title {
+  margin: 0 0 0.35rem;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+.map-legend-bar {
+  width: 100%;
+  max-width: 360px;
+  height: 58px;
+  display: block;
+}
+.map-legend-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.map-legend-swatches li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.map-legend-swatches .swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.map-legend-swatches .swatch.missing { background: var(--miss); }
+.map-legend-swatches .swatch.zero { background: #ffffcc; border-color: #8a8580; }
+.map-legend-swatches .swatch.excluded {
+  background: repeating-linear-gradient(
+    -45deg,
+    #d9d4cb,
+    #d9d4cb 2px,
+    #f0ebe3 2px,
+    #f0ebe3 5px
+  );
+}
+.map-legend-swatches .swatch.selected {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--select);
+}
+.map-legend-note { margin: 0.35rem 0 0; }
 
 .plot-toolbar {
   display: flex;
@@ -227,6 +292,10 @@ button[aria-selected="true"] {
   font-size: 0.8rem;
   max-width: 240px;
   z-index: 5;
+}
+#map-tooltip {
+  position: fixed;
+  z-index: 30;
 }
 
 .table-wrap { margin-top: 0.75rem; max-height: 220px; overflow: auto; border: 1px solid var(--line); }
@@ -319,3 +388,16 @@ footer a { color: var(--accent); }
   h1 { max-width: none; }
   .top { align-items: start; flex-direction: column; }
 }
+
+/* Stage 2: explicit legend samples and a usable building list. */
+#map-legend .map-legend-swatches { list-style: none; padding-left: 0; }
+#map-legend .swatch { display: inline-block; width: 16px; height: 16px; }
+#map-tooltip { position: fixed; margin: 0; max-width: min(280px, calc(100vw - 24px)); }
+#map-tooltip[hidden] { display: none; }
+#plot-panel .table-wrap { max-height: 32rem; }
+@media (max-width: 700px) {
+  #plot-panel .table-wrap { max-height: min(28rem, 65vh); }
+}
+
+.nta.unavailable { stroke: #475569; stroke-dasharray: 3 2; }
+.map-legend-swatches .swatch.unavailable { background: #e3e9ed; border: 1px dashed #475569; }

@@ -214,40 +214,150 @@ function ntaMetric(props, measure = state.measure) {
   return v == null || !Number.isFinite(v) ? null : v;
 }
 
+function ntaInSelectedBorough(props) {
+  if (!state.borough) return true;
+  return props.boro === state.meta.boroughs[state.borough];
+}
+
+function pairedRateKey(measure = state.measure) {
+  if (measure === "open_c" || measure === "rate_c") return "rate_c";
+  if (measure === "rate_bc_5y" || countKey(measure) === "open_bc_5y") return "rate_bc_5y";
+  return "rate_c_5y";
+}
+
+function formatLegendTick(v, measure = state.measure) {
+  if (isRate(measure)) return Number(v).toFixed(1);
+  return fmt(Math.round(v));
+}
+
+function renderMapLegend(cap, color, measure) {
+  const host = $("#map-legend");
+  if (!host) return;
+  const city = cityReference(measure);
+  const unit = isRate(measure) ? "per 100 apts" : "records";
+  const ticks = d3.range(0, 5).map((i) => (cap * i) / 4);
+  const w = 320, h = 14, x0 = 8, y0 = 6;
+  const x = d3.scaleLinear().domain([0, cap]).range([x0, x0 + w]);
+  const stops = d3.range(0, 33).map((i) => {
+    const t = i / 32;
+    return { offset: `${t * 100}%`, color: color(t * cap) };
+  });
+  const cityInRange = city != null && city >= 0 && city <= cap;
+  const cityMark = cityInRange
+    ? `<line x1="${x(city)}" x2="${x(city)}" y1="${y0 - 2}" y2="${y0 + h + 2}" stroke="#14201f" stroke-width="1.5"/>
+       <text x="${x(city)}" y="${y0 + h + 24}" text-anchor="middle" font-size="10" fill="#14201f">city ${formatLegendTick(city, measure)}</text>`
+    : "";
+  host.innerHTML = `
+    <p class="map-legend-title">${esc(measureLabel(measure))}</p>
+    <svg class="map-legend-bar" viewBox="0 0 340 58" role="img" aria-label="Color scale in ${esc(unit)}, 0 to citywide 95th percentile">
+      <defs>
+        <linearGradient id="map-ramp" x1="0%" x2="100%" y1="0%" y2="0%">
+          ${stops.map((s) => `<stop offset="${s.offset}" stop-color="${s.color}"/>`).join("")}
+        </linearGradient>
+      </defs>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="url(#map-ramp)" stroke="#cfc9be"/>
+      ${ticks.map((t, i) => {
+        const anchor = i === 0 ? "start" : (i === ticks.length - 1 ? "end" : "middle");
+        const label = i === ticks.length - 1
+          ? `${formatLegendTick(t, measure)} (95th)`
+          : formatLegendTick(t, measure);
+        return `<line x1="${x(t)}" x2="${x(t)}" y1="${y0}" y2="${y0 + h}" stroke="#fff" stroke-width="1"/>
+          <text x="${x(t)}" y="${y0 + h + 12}" text-anchor="${anchor}" font-size="10" fill="#3f4f4d">${label}</text>`;
+      }).join("")}
+      ${cityMark}
+    </svg>
+    <ul class="map-legend-swatches">
+      <li><span class="swatch missing" aria-hidden="true"></span> No eligible apartments</li>
+      ${state.nta.features.some(f => f.properties.apartments > 0 && ntaMetric(f.properties, measure) == null) ? '<li><span class="swatch unavailable"></span> Measure unavailable</li>' : ""}
+      <li><span class="swatch excluded" aria-hidden="true"></span> Outside selected borough</li>
+      <li><span class="swatch selected" aria-hidden="true"></span> Selected neighborhood</li>
+    </ul>
+    <p class="map-legend-note hint">Citywide 95th percentile caps the top color at ${formatLegendTick(cap, measure)}${city == null ? "" : ` · city ${formatLegendTick(city, measure)}`}. Values above the cap keep their exact figures in hover.</p>`;
+}
+
+function mapTooltipHtml(props) {
+  const v = ntaMetric(props);
+  const city = cityReference();
+  const inBoro = ntaInSelectedBorough(props);
+  const count = props[countKey()] || 0;
+  let body;
+  if (!props.apartments) {
+    body = `<div><strong>No eligible apartments</strong> (not a zero ${isRate() ? "rate" : "count"})</div>`;
+  } else if (v == null) {
+    body = `<div><strong>Measure unavailable</strong></div>`;
+  } else if (isRate()) {
+    body = `<div><strong>${Number(v).toFixed(1)}</strong> per 100 apts</div>
+      <div>${fmt(count)} matching records</div>
+      <div>${fmt(props.apartments)} apartments</div>
+      <div>City rate ${city == null ? "unavailable" : `${Number(city).toFixed(1)} per 100 apts`}</div>`;
+  } else {
+    const rateKey = pairedRateKey();
+    const rate = props[rateKey];
+    const rateCity = cityReference(rateKey);
+    body = `<div><strong>${fmt(v)}</strong> matching records</div>
+      <div>${fmt(props.apartments)} apartments</div>
+      <div>${rate == null ? "Rate unavailable" : `${Number(rate).toFixed(1)} per 100 apts`}</div>
+      <div>City rate ${rateCity == null ? "unavailable" : `${Number(rateCity).toFixed(1)} per 100 apts`}</div>`;
+  }
+  return `<strong>${esc(props.name)}</strong>
+    <div>${esc(props.boro || "")}${inBoro ? "" : " · outside selected borough"}</div>
+    ${body}`;
+}
+
 function renderMap() {
+  const mapMeasure = pairedRateKey();
   const svg = d3.select("#map");
   svg.selectAll("*").remove();
   const width = 640, height = 640;
   const projection = d3.geoMercator().fitSize([width, height], state.nta);
   const path = d3.geoPath(projection);
-  const values = state.nta.features.map((f) => ntaMetric(f.properties)).filter((v) => v != null && Number.isFinite(v));
-  const max = d3.quantile(values.sort(d3.ascending), 0.95) || 1;
-  state.color = d3.scaleSequential(d3.interpolateYlOrRd).domain([0, max]);
 
-  svg.append("g")
-    .selectAll("path")
+  // Cap from all NTAs with eligible stock so borough filters do not rescale color.
+  const values = state.nta.features
+    .map((f) => ntaMetric(f.properties, mapMeasure))
+    .filter((v) => v != null && Number.isFinite(v));
+  const sorted = values.slice().sort(d3.ascending);
+  const cap = d3.quantile(sorted, 0.95) || 1;
+  const color = d3.scaleSequential(d3.interpolateYlOrRd).domain([0, cap]);
+  state.color = color;
+
+  const defs = svg.append("defs");
+  defs.append("pattern")
+    .attr("id", "hatch-excluded")
+    .attr("patternUnits", "userSpaceOnUse")
+    .attr("width", 6)
+    .attr("height", 6)
+    .append("path")
+    .attr("d", "M0,6 l6,-6 M-1,1 l2,-2 M5,7 l2,-2")
+    .attr("stroke", "#b7b1a6")
+    .attr("stroke-width", 1.1);
+
+  const tip = $("#map-tooltip");
+  if (tip) {
+    document.body.appendChild(tip);
+    tip.hidden = true;
+  }
+  const g = svg.append("g").attr("class", "nta-layer");
+  const paths = g.selectAll("path")
     .data(state.nta.features)
     .join("path")
     .attr("class", (d) => {
       const classes = ["nta"];
+      const v = ntaMetric(d.properties, mapMeasure);
+      if (!d.properties.apartments) classes.push("missing");
+      else if (v == null) classes.push("unavailable");
+      else if (v === 0) classes.push("zero");
+      if (!ntaInSelectedBorough(d.properties)) classes.push("excluded");
       if (d.properties.id === state.ntaId) classes.push("selected");
-      if (state.borough && d.properties.boro &&
-          d.properties.boro.toUpperCase().replace(" ", "") !==
-          state.meta.boroughs[state.borough].toUpperCase().replace(" ", "")) {
-        // dim other boroughs when borough filter set — handled via opacity below
-      }
       return classes.join(" ");
     })
     .attr("d", path)
     .attr("fill", (d) => {
-      const v = ntaMetric(d.properties);
-      if (v == null) return "var(--miss)";
-      return state.color(Math.min(v, max));
-    })
-    .attr("opacity", (d) => {
-      if (!state.borough) return 1;
-      const boroName = state.meta.boroughs[state.borough];
-      return d.properties.boro === boroName ? 1 : 0.18;
+      if (!ntaInSelectedBorough(d.properties)) return "url(#hatch-excluded)";
+      const v = ntaMetric(d.properties, mapMeasure);
+      if (!d.properties.apartments) return "var(--miss)";
+      if (v == null) return "#e3e9ed";
+      return color(Math.min(v, cap));
     })
     .on("click", (event, d) => {
       state.ntaId = state.ntaId === d.properties.id ? null : d.properties.id;
@@ -256,29 +366,29 @@ function renderMap() {
       reconcileGeography({ fromNta: true });
       refresh();
     })
-    .append("title")
-    .text((d) => {
-      const v = ntaMetric(d.properties);
-      if (!d.properties.apartments) {
-        return `${d.properties.name}\nNo eligible apartments\n(not a zero rate)`;
-      }
-      const label = v == null
-        ? "Measure unavailable"
-        : (isRate() ? `${v.toFixed(1)} per 100 apts` : `${fmt(v)} records`);
-      const city = cityReference();
-      const cityBit = city == null ? "" : (isRate()
-        ? `\nCity ${Number(city).toFixed(1)} per 100 apts`
-        : `\nCity ${fmt(city)}`);
-      return `${d.properties.name}\n${label}${cityBit}\n${fmt(d.properties.apartments)} apartments · ${fmt(d.properties.buildings)} buildings`;
-    });
+    .on("mousemove", (event, d) => {
+      if (!tip) return;
+      tip.hidden = false;
+      tip.innerHTML = mapTooltipHtml(d.properties);
+      const pad = 12;
+      const tw = tip.offsetWidth || 240;
+      const th = tip.offsetHeight || 80;
+      const left = event.clientX + pad + tw <= window.innerWidth - pad
+        ? event.clientX + pad : event.clientX - tw - pad;
+      const top = event.clientY + pad + th <= window.innerHeight - pad
+        ? event.clientY + pad : event.clientY - th - pad;
+      tip.style.left = Math.max(pad, left) + "px";
+      tip.style.top = Math.max(pad, top) + "px";
+    })
+    .on("mouseleave", () => { if (tip) tip.hidden = true; });
 
-  const city = cityReference();
-  const cap = isRate() ? max.toFixed(1) : fmt(Math.round(max));
-  const cityBit = city == null ? "" : (isRate()
-    ? ` · city ${Number(city).toFixed(2)}`
-    : ` · city ${fmt(city)}`);
-  $("#map-legend").textContent =
-    `Color: ${measureLabel()} · 95th-pct cap ${cap}${cityBit} · gray = no eligible apartments`;
+  paths.filter((d) => d.properties.id === state.ntaId).raise();
+  renderMapLegend(cap, color, mapMeasure);
+
+  const note = $("#map-note");
+  if (note) {
+    note.textContent = "Map colors show records per 100 apartments; hover for counts. Click a neighborhood to focus the building plot.";
+  }
 }
 
 function renderKpis(indices) {
@@ -653,8 +763,7 @@ function drawContext(index) {
   ctx.font = "11px sans-serif";
   ctx.textAlign = "left";
   ctx.fillText("0", 40, h - 8);
-  // When peerMax is 0 the draw domain is [0, 1]; don't label the right end as 0.
-  // Hide that tick — "highest peer: 0" stays in the caption when above range.
+  // peerMax 0 uses domain [0, 1]; omit right label so it is not shown as 0
   if (peerMax > 0) {
     const maxLabel = isRate() ? Number(peerMax).toFixed(0) : fmt(Math.round(peerMax));
     ctx.textAlign = "right";
@@ -1134,3 +1243,11 @@ async function boot() {
 }
 
 boot();
+
+// Hide hover details when the viewport moves.
+for (const eventName of ["scroll", "resize"]) {
+  window.addEventListener(eventName, () => {
+    const tip = $("#map-tooltip");
+    if (tip) tip.hidden = true;
+  }, { passive: true, capture: true });
+}

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Which NYC Rental Buildings Need Another Inspection?</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=stage2-ui-4">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -57,9 +57,12 @@
             <p class="eyebrow">01 / Citywide</p>
             <h2>Neighborhood backlog</h2>
           </div>
-          <p id="map-legend" class="legend"></p>
         </div>
-        <svg id="map" viewBox="0 0 640 640" role="img" aria-label="New York City neighborhood map"></svg>
+        <div id="map-wrap">
+          <svg id="map" viewBox="0 0 640 640" role="img" aria-label="New York City neighborhood map"></svg>
+          <div id="map-tooltip" class="tooltip" hidden></div>
+        </div>
+        <div id="map-legend" class="map-legend" aria-live="polite"></div>
         <p id="map-note" class="hint">Click a neighborhood to focus the building plot. City rate stays visible for comparison.</p>
       </article>
 
@@ -157,6 +160,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=stage2-ui-4"></script>
 </body>
 </html>
