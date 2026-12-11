@@ -575,6 +575,33 @@ async function loadDetail() {
   await drawNotices();
 }
 
+function formatPeerMeasure(v) {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return isRate() ? `${Number(v).toFixed(1)} per 100 apartments` : `${fmt(v)} records`;
+}
+
+function drawAbovePeerCue(ctx, w, h) {
+  const xEdge = w - 10;
+  const yMid = (8 + (h - 24)) / 2;
+  ctx.strokeStyle = "#c2410c";
+  ctx.fillStyle = "#c2410c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(xEdge - 18, yMid);
+  ctx.lineTo(xEdge, yMid);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(xEdge, yMid);
+  ctx.lineTo(xEdge - 7, yMid - 5);
+  ctx.lineTo(xEdge - 7, yMid + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = "11px sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("Above peer range", xEdge, 18);
+  ctx.textAlign = "left";
+}
+
 function drawContext(index) {
   const canvas = $("#context");
   const ctx = canvas.getContext("2d");
@@ -588,39 +615,63 @@ function drawContext(index) {
   const selectedVal = isRate() ? buildingRate(index) : buildingCount(index);
   const inPeerPool = state.buildings.units[index] >= minPeerApartments();
 
-  if (!values.length || selectedVal == null) {
-    $("#percentile").textContent = values.length
-      ? "Selected building measure is unavailable (missing apartment denominator)."
-      : "No peer-eligible buildings in the current geographic view.";
+  if (!values.length) {
+    $("#percentile").textContent = "No peer-eligible buildings in the current geographic view.";
+    return;
+  }
+  if (selectedVal == null) {
+    $("#percentile").textContent = "Selected building measure is unavailable (missing apartment denominator).";
     return;
   }
 
-  const max = d3.max(values) || 1;
-  const bins = d3.bin().domain([0, max]).thresholds(Math.min(30, Math.max(5, values.length)))(values);
-  const x = d3.scaleLinear().domain([0, max]).range([40, w - 10]);
+  // Actual peer maximum for comparisons (may be 0). Axis domain uses 1 only as a draw fallback.
+  const peerMax = d3.max(values);
+  const axisMax = peerMax > 0 ? peerMax : 1;
+  const bins = d3.bin().domain([0, axisMax]).thresholds(Math.min(30, Math.max(5, values.length)))(values);
+  const x = d3.scaleLinear().domain([0, axisMax]).range([40, w - 10]);
   const y = d3.scaleLinear().domain([0, d3.max(bins, (bin) => bin.length) || 1]).range([h - 24, 10]);
   ctx.fillStyle = "#c5d5d8";
   for (const bin of bins) {
     const x0 = x(bin.x0), x1 = x(bin.x1);
     ctx.fillRect(x0, y(bin.length), Math.max(1, x1 - x0 - 1), h - 24 - y(bin.length));
   }
-  ctx.strokeStyle = "#c2410c";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x(Math.min(selectedVal, max)), 8);
-  ctx.lineTo(x(Math.min(selectedVal, max)), h - 24);
-  ctx.stroke();
+
+  const abovePeer = selectedVal > peerMax;
+  if (abovePeer) {
+    drawAbovePeerCue(ctx, w, h);
+  } else {
+    const mx = x(selectedVal);
+    ctx.strokeStyle = "#c2410c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(mx, 8);
+    ctx.lineTo(mx, h - 24);
+    ctx.stroke();
+  }
+
   ctx.fillStyle = "#3f4f4d";
   ctx.font = "11px sans-serif";
+  ctx.textAlign = "left";
   ctx.fillText("0", 40, h - 8);
-  ctx.fillText(isRate() ? max.toFixed(0) : fmt(Math.round(max)), w - 36, h - 8);
+  // Label the true peer maximum, even when the draw domain fell back to 1.
+  const maxLabel = isRate() ? Number(peerMax).toFixed(peerMax === 0 ? 1 : 0) : fmt(Math.round(peerMax));
+  ctx.textAlign = "right";
+  ctx.fillText(maxLabel, w - 10, h - 8);
+  ctx.textAlign = "left";
 
   const strictlyBelow = values.filter((v) => v < selectedVal).length;
   const tied = values.filter((v) => v === selectedVal).length;
   const n = values.length;
-  const unit = isRate() ? `${selectedVal.toFixed(1)} per 100 apartments` : `${fmt(selectedVal)} records`;
+  const unit = formatPeerMeasure(selectedVal);
   let peerNote;
-  if (!inPeerPool) {
+  if (abovePeer) {
+    peerNote =
+      `${unit} · above peer range (highest peer ${formatPeerMeasure(peerMax)})` +
+      (!inPeerPool
+        ? ` · building is below the ≥${minPeerApartments()}-apartment peer threshold`
+        : "") +
+      ` · compared with ${fmt(n)} peer-eligible buildings in the current view.`;
+  } else if (!inPeerPool) {
     peerNote = `${unit} · building is below the ≥${minPeerApartments()}-apartment peer threshold; marker shown against ${fmt(n)} peer-eligible buildings for context only.`;
   } else if (n < 5) {
     peerNote = `${unit} · only ${fmt(n)} peer-eligible buildings in view — too few for a stable percentile. ${strictlyBelow} strictly lower; ${tied} tied.`;
@@ -747,6 +798,10 @@ async function drawNotices() {
 function refresh() {
   reconcileGeography();
   const indices = indicesInView();
+  if (state.selected != null && !indices.includes(state.selected)) {
+  state.selected = null;
+  loadDetail();
+  }
   // Drop brush members that left the geographic view.
   if (state.brushed && state.brushed.size) {
     const keep = new Set(indices.filter((i) => state.brushed.has(i)));
@@ -767,10 +822,7 @@ function refresh() {
     `${fmt(peers)} peer-eligible (≥${minPeerApartments()} apts) · ${measureLabel()}`
   );
 
-  if (state.selected != null && !indices.includes(state.selected)) {
-    state.selected = null;
-    loadDetail();
-  } else if (state.selected != null) {
+  if (state.selected != null) {
     // Geography/measure changes must recompute peer comparisons even when selection stays.
     drawContext(state.selected);
     const b = state.buildings;
