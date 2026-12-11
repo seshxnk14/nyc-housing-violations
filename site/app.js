@@ -36,15 +36,31 @@ async function loadGzipJson(url) {
   return JSON.parse(text);
 }
 
-function measureValue(bIndex, measure = state.measure) {
-  const b = state.buildings;
-  const units = b.units[bIndex];
-  if (measure === "open_c_5y") return b.open_c_5y[bIndex];
-  if (measure === "open_c") return b.open_c[bIndex];
-  if (measure === "rate_c_5y") return units ? (100 * b.open_c_5y[bIndex]) / units : 0;
-  if (measure === "rate_c") return units ? (100 * b.open_c[bIndex]) / units : 0;
-  if (measure === "rate_bc_5y") return units ? (100 * b.open_bc_5y[bIndex]) / units : 0;
-  return 0;
+/** Count field paired with the active measure (scatter always uses count × rate). */
+function countKey(measure = state.measure) {
+  if (measure === "open_c" || measure === "rate_c") return "open_c";
+  if (measure === "rate_bc_5y") return "open_bc_5y";
+  return "open_c_5y";
+}
+
+function countLabel(measure = state.measure) {
+  return ({
+    open_c_5y: "Open Class C count (5y)",
+    rate_c_5y: "Open Class C count (5y)",
+    open_c: "Open Class C count (any age)",
+    rate_c: "Open Class C count (any age)",
+    rate_bc_5y: "Open B+C count (5y)",
+  })[measure];
+}
+
+function rateLabel(measure = state.measure) {
+  return ({
+    open_c_5y: "Open Class C / 100 apts (5y)",
+    rate_c_5y: "Open Class C / 100 apts (5y)",
+    open_c: "Open Class C / 100 apts (any age)",
+    rate_c: "Open Class C / 100 apts (any age)",
+    rate_bc_5y: "Open B+C / 100 apts (5y)",
+  })[measure];
 }
 
 function measureLabel(measure = state.measure) {
@@ -58,7 +74,28 @@ function measureLabel(measure = state.measure) {
 }
 
 function isRate(measure = state.measure) {
-  return measure.startsWith("rate");
+  return String(measure).startsWith("rate");
+}
+
+function buildingCount(bIndex, measure = state.measure) {
+  return state.buildings[countKey(measure)][bIndex] || 0;
+}
+
+/** Rate per 100 apartments, or null when the denominator is unavailable. */
+function buildingRate(bIndex, measure = state.measure) {
+  const units = state.buildings.units[bIndex];
+  if (!units) return null;
+  return (100 * buildingCount(bIndex, measure)) / units;
+}
+
+/** Active measure value; null means unavailable (not a true zero). */
+function measureValue(bIndex, measure = state.measure) {
+  if (isRate(measure)) return buildingRate(bIndex, measure);
+  return buildingCount(bIndex, measure);
+}
+
+function minPeerApartments() {
+  return state.meta?.guards?.rate_ranking_min_apartments ?? 20;
 }
 
 function indicesInView() {
@@ -72,6 +109,58 @@ function indicesInView() {
   return out;
 }
 
+/** Eligible buildings in view with a positive count on the active measure family (log scatter). */
+function indicesOnScatter(indices = indicesInView()) {
+  return indices.filter((i) => buildingCount(i) > 0);
+}
+
+/** Eligible buildings in view with enough apartments for rate/peer callouts. */
+function indicesPeerEligible(indices = indicesInView()) {
+  const minU = minPeerApartments();
+  return indices.filter((i) => state.buildings.units[i] >= minU);
+}
+
+function boroughIdFromName(name) {
+  if (!name || !state.meta) return "";
+  const want = String(name).toUpperCase().replace(/\s+/g, "");
+  for (const [id, n] of Object.entries(state.meta.boroughs)) {
+    if (String(n).toUpperCase().replace(/\s+/g, "") === want) return String(id);
+  }
+  return "";
+}
+
+function ntaFeature(id = state.ntaId) {
+  if (!id || !state.nta) return null;
+  return state.nta.features.find((x) => x.properties.id === id) || null;
+}
+
+/** Keep borough ↔ neighborhood ↔ building filters mutually consistent. */
+function reconcileGeography({ fromNta = false, fromBuilding = false } = {}) {
+  if (fromBuilding && state.selected != null) {
+    const b = state.buildings;
+    const i = state.selected;
+    state.borough = String(b.boro[i]);
+    state.ntaId = b.nta[i] || null;
+    if ($("#borough")) $("#borough").value = state.borough;
+    return;
+  }
+  if (state.ntaId) {
+    const f = ntaFeature();
+    if (!f) {
+      state.ntaId = null;
+      return;
+    }
+    const ntaBoro = boroughIdFromName(f.properties.boro);
+    if (fromNta && ntaBoro) {
+      state.borough = ntaBoro;
+      if ($("#borough")) $("#borough").value = state.borough;
+    } else if (state.borough && ntaBoro && state.borough !== ntaBoro) {
+      // Conflicting chips would yield an empty intersection — drop the NTA.
+      state.ntaId = null;
+    }
+  }
+}
+
 function setStatus(msg) { $("#status").textContent = msg; }
 function setError(msg) {
   $("#error").hidden = !msg;
@@ -80,16 +169,19 @@ function setError(msg) {
 
 function renderChips() {
   const chips = [];
+  if (state.measure !== "rate_c_5y") {
+    chips.push(["measure", `Measure: ${measureLabel()}`]);
+  }
   if (state.borough) {
     const name = state.meta.boroughs[state.borough];
     chips.push(["borough", `Borough: ${name}`]);
   }
   if (state.ntaId) {
-    const f = state.nta.features.find((x) => x.properties.id === state.ntaId);
+    const f = ntaFeature();
     chips.push(["nta", `Neighborhood: ${f ? f.properties.name : state.ntaId}`]);
   }
   if (state.brushed && state.brushed.size) {
-    chips.push(["brush", `Brushed buildings: ${fmt(state.brushed.size)}`]);
+    chips.push(["brush", `Brushed: ${fmt(state.brushed.size)}`]);
   }
   if (state.selected != null) {
     chips.push(["building", state.buildings.address[state.selected]]);
@@ -99,18 +191,27 @@ function renderChips() {
   ).join("");
 }
 
-function cityReference() {
-  if (state.measure === "rate_c_5y") return state.meta.city.rate_c_5y;
-  if (state.measure === "rate_c") return state.meta.city.rate_c;
-  if (state.measure === "rate_bc_5y") return state.meta.city.rate_bc_5y;
-  if (state.measure === "open_c_5y") return state.meta.city.open_c_5y;
-  if (state.measure === "open_c") return state.meta.city.open_c;
+function cityReference(measure = state.measure) {
+  const c = state.meta.city;
+  if (measure === "rate_c_5y") return c.rate_c_5y;
+  if (measure === "rate_c") return c.rate_c;
+  if (measure === "rate_bc_5y") return c.rate_bc_5y;
+  if (measure === "open_c_5y") return c.open_c_5y;
+  if (measure === "open_c") return c.open_c;
   return null;
 }
 
-function ntaMetric(props) {
-  if (props.apartments === 0 && props.buildings === 0) return null;
-  return props[state.measure];
+function formatMeasureValue(v, measure = state.measure) {
+  if (v == null || !Number.isFinite(v)) return "Unavailable";
+  if (isRate(measure)) return Number(v).toFixed(1);
+  return fmt(Math.round(v));
+}
+
+/** Null = no eligible apartment stock (missing), distinct from a true zero count/rate. */
+function ntaMetric(props, measure = state.measure) {
+  if (!props.apartments) return null;
+  const v = props[measure];
+  return v == null || !Number.isFinite(v) ? null : v;
 }
 
 function renderMap() {
@@ -152,34 +253,55 @@ function renderMap() {
       state.ntaId = state.ntaId === d.properties.id ? null : d.properties.id;
       state.brushed = null;
       state.plotZoom = null;
+      reconcileGeography({ fromNta: true });
       refresh();
     })
     .append("title")
     .text((d) => {
       const v = ntaMetric(d.properties);
-      const label = v == null ? "No eligible apartments" : (isRate() ? `${v.toFixed(1)} per 100 apts` : fmt(v));
-      return `${d.properties.name}\n${label}\n${fmt(d.properties.apartments)} apartments`;
+      if (!d.properties.apartments) {
+        return `${d.properties.name}\nNo eligible apartments\n(not a zero rate)`;
+      }
+      const label = v == null
+        ? "Measure unavailable"
+        : (isRate() ? `${v.toFixed(1)} per 100 apts` : `${fmt(v)} records`);
+      const city = cityReference();
+      const cityBit = city == null ? "" : (isRate()
+        ? `\nCity ${Number(city).toFixed(1)} per 100 apts`
+        : `\nCity ${fmt(city)}`);
+      return `${d.properties.name}\n${label}${cityBit}\n${fmt(d.properties.apartments)} apartments · ${fmt(d.properties.buildings)} buildings`;
     });
 
-  const legend = isRate()
-    ? `Color: ${measureLabel()} · capped at 95th percentile (${max.toFixed(1)}) · city ${cityReference()}`
-    : `Color: ${measureLabel()} · capped at 95th percentile (${fmt(Math.round(max))})`;
-  $("#map-legend").textContent = legend;
+  const city = cityReference();
+  const cap = isRate() ? max.toFixed(1) : fmt(Math.round(max));
+  const cityBit = city == null ? "" : (isRate()
+    ? ` · city ${Number(city).toFixed(2)}`
+    : ` · city ${fmt(city)}`);
+  $("#map-legend").textContent =
+    `Color: ${measureLabel()} · 95th-pct cap ${cap}${cityBit} · gray = no eligible apartments`;
 }
 
 function renderKpis(indices) {
   const b = state.buildings;
-  let units = 0, openC5 = 0, openC = 0;
+  let units = 0, countSum = 0;
   for (const i of indices) {
     units += b.units[i];
-    openC5 += b.open_c_5y[i];
-    openC += b.open_c[i];
+    countSum += buildingCount(i);
   }
-  const rate = units ? (100 * openC5) / units : 0;
+  const rate = units ? (100 * countSum) / units : null;
+  const plotted = indicesOnScatter(indices).length;
+  const peers = indicesPeerEligible(indices).length;
+  const primary = isRate() ? rate : countSum;
+  const city = cityReference();
+  const primaryLabel = isRate() ? "per 100 apts in view" : countLabel().replace(/ count.*/, "");
+  const cityBit = city == null
+    ? ""
+    : (isRate() ? ` · city ${Number(city).toFixed(2)}` : ` · city ${fmt(city)}`);
+
   $("#kpis").innerHTML = `
-    <div><strong>${fmt(indices.length)}</strong> buildings in view</div>
-    <div><strong>${fmt(openC5)}</strong> open Class C (5y)</div>
-    <div><strong>${rate.toFixed(1)}</strong> per 100 apts · city ${state.meta.city.rate_c_5y}</div>`;
+    <div><strong>${fmt(indices.length)}</strong> eligible in view</div>
+    <div><strong>${formatMeasureValue(primary)}</strong> ${esc(isRate() ? primaryLabel : "records (active measure)")}${cityBit}</div>
+    <div><strong>${fmt(plotted)}</strong> on scatter · <strong>${fmt(peers)}</strong> peer-eligible (≥${minPeerApartments()} apts)</div>`;
 }
 
 function niceLogTicks(min, max, maxTicks = 7) {
@@ -282,16 +404,39 @@ function renderScatter(indices) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
 
-  const b = state.buildings;
   const pts = [];
   for (const i of indices) {
-    const x = Math.max(b.open_c_5y[i], 0);
-    const y = b.units[i] ? (100 * b.open_c_5y[i]) / b.units[i] : 0;
-    if (x === 0 && y === 0) continue;
-    pts.push({ i, x: Math.max(x, 0.5), y: Math.max(y, 0.05) });
+    const count = buildingCount(i);
+    const rate = buildingRate(i);
+    if (count <= 0 || rate == null || rate <= 0) continue;
+    pts.push({ i, x: Math.max(count, 0.5), y: Math.max(rate, 0.05) });
   }
 
   const left = 52, right = 16, top = 16, bottom = 40;
+  const plotTitle = $("#plot-title");
+  if (plotTitle) plotTitle.textContent = "Count versus rate";
+  const plotHint = $("#plot-hint");
+  if (plotHint) {
+    const zeroN = indices.length - pts.length;
+    plotHint.innerHTML =
+      `Points: eligible buildings with ≥1 matching record under the active measure family (${esc(countLabel())}). ` +
+      `X = count, Y = rate per 100 apts (log–log). ` +
+      `<strong>${fmt(pts.length)}</strong> plotted` +
+      (zeroN ? `; <strong>${fmt(zeroN)}</strong> eligible with zero matching records omitted from log axes` : "") +
+      `. <strong>Scroll</strong> zooms · <strong>drag</strong> brushes (pans when zoomed) · <strong>Shift-drag</strong> always brushes · click selects.`;
+  }
+
+  if (!pts.length) {
+    ctx.fillStyle = "#3f4f4d";
+    ctx.font = "14px var(--sans, system-ui, sans-serif)";
+    ctx.textAlign = "center";
+    ctx.fillText("No buildings with matching records in this view.", cssW / 2, cssH / 2);
+    canvas._scales = null;
+    updateZoomToolbar();
+    renderTopTable(indices);
+    return;
+  }
+
   const maxX = d3.max(pts, (p) => p.x) || 1;
   const maxY = d3.max(pts, (p) => p.y) || 1;
   const fullX = [0.5, maxX * 1.05];
@@ -318,7 +463,7 @@ function renderScatter(indices) {
     ctx.fillText(formatLogTick(t), left - 6, y + 3);
   }
   ctx.textAlign = "center";
-  ctx.fillText("Open Class C count, last 5 years →", (left + cssW - right) / 2, cssH - 4);
+  ctx.fillText(`${countLabel()} →`, (left + cssW - right) / 2, cssH - 4);
   ctx.save();
   ctx.translate(14, (top + cssH - bottom) / 2);
   ctx.rotate(-Math.PI / 2);
@@ -352,24 +497,41 @@ function renderScatter(indices) {
 
 function renderTopTable(indices) {
   const b = state.buildings;
-  const minUnits = state.meta.guards.rate_ranking_min_apartments;
-  const rows = indices
-    .filter((i) => b.units[i] >= minUnits && b.open_c_5y[i] > 0)
-    .map((i) => ({ i, rate: (100 * b.open_c_5y[i]) / b.units[i], count: b.open_c_5y[i] }))
-    .sort((a, c) => c.rate - a.rate || c.count - a.count)
-    .slice(0, 25);
-  $("#top-rows").innerHTML = rows.map(({ i, rate, count }) => `
+  const minUnits = minPeerApartments();
+  const rows = indicesPeerEligible(indices)
+    .filter((i) => buildingCount(i) > 0)
+    .map((i) => ({ i, rate: buildingRate(i), count: buildingCount(i) }))
+    .filter((row) => row.rate != null);
+  if (isRate()) {
+    rows.sort((a, c) => c.rate - a.rate || c.count - a.count);
+  } else {
+    rows.sort((a, c) => c.count - a.count || c.rate - a.rate);
+  }
+  const top = rows.slice(0, 25);
+  const countHead = $("#col-count");
+  const rateHead = $("#col-rate");
+  if (countHead) countHead.textContent = "Count";
+  if (rateHead) rateHead.textContent = "Per 100";
+  const tableHint = $("#table-hint");
+  if (tableHint) {
+    tableHint.textContent = isRate()
+      ? `Highest rates among peer-eligible buildings (≥${minUnits} apartments) with ≥1 matching record in the current view.`
+      : `Highest counts among peer-eligible buildings (≥${minUnits} apartments) with ≥1 matching record in the current view.`;
+  }
+  $("#top-rows").innerHTML = top.map(({ i, rate, count }) => `
     <tr data-i="${i}" class="${state.selected === i ? "active" : ""}">
       <td>${esc(b.address[i])}<br><small>${esc(state.meta.boroughs[b.boro[i]])} · ID ${b.id[i]}</small></td>
       <td>${fmt(b.units[i])}</td>
       <td>${fmt(count)}</td>
       <td>${rate.toFixed(1)}</td>
-    </tr>`).join("") || `<tr><td colspan="4">No buildings with ≥${minUnits} apartments and open Class C (5y) in this view.</td></tr>`;
+    </tr>`).join("") ||
+    `<tr><td colspan="4">No peer-eligible buildings (≥${minUnits} apartments) with matching records in this view.</td></tr>`;
 }
 
-function selectBuilding(index) {
+function selectBuilding(index, { alignGeography = false } = {}) {
   state.selected = index;
   state.noticePage = 0;
+  if (alignGeography) reconcileGeography({ fromBuilding: true });
   refresh();
   loadDetail();
 }
@@ -387,34 +549,54 @@ async function loadDetail() {
   }
   const b = state.buildings;
   const i = state.selected;
-  const rate = b.units[i] ? (100 * b.open_c_5y[i]) / b.units[i] : 0;
+  const count = buildingCount(i);
+  const rate = buildingRate(i);
   $("#clear-building").hidden = false;
   $("#detail-body").hidden = false;
   $("#detail-title").textContent = b.address[i];
   $("#detail-meta").textContent =
     `${state.meta.boroughs[b.boro[i]]} · Building ID ${b.id[i]} · ${fmt(b.units[i])} apartments` +
     (b.nycha[i] ? " · NYCHA" : "");
+  const peerOk = b.units[i] >= minPeerApartments();
   $("#detail-metrics").innerHTML = `
-    <div><strong>${fmt(b.open_c_5y[i])}</strong><span>Open Class C (5y)</span></div>
-    <div><strong>${rate.toFixed(1)}</strong><span>Per 100 apartments</span></div>
-    <div><strong>${fmt(b.open_c[i])}</strong><span>Open Class C (any age)</span></div>
-    <div><strong>${fmt(b.dates_bc_since_base[i])}</strong><span>Dates with B/C since 2012-10-01</span></div>`;
+    <div><strong>${fmt(count)}</strong><span>${esc(countLabel())}</span></div>
+    <div><strong>${rate == null ? "—" : rate.toFixed(1)}</strong><span>${esc(rateLabel())}</span></div>
+    <div><strong>${fmt(b.open_c_5y[i])}</strong><span>Open Class C (5y) · fixed</span></div>
+    <div><strong>${fmt(b.dates_bc_since_base[i])}</strong><span>Dates with B/C since 2012-10-01 · independent of measure</span></div>`;
+  const peerHead = $("#peer-heading");
+  if (peerHead) {
+    peerHead.textContent = peerOk
+      ? `Compared with peer-eligible buildings in view (≥${minPeerApartments()} apartments)`
+      : `Selected building has fewer than ${minPeerApartments()} apartments (outside peer callouts)`;
+  }
 
-  drawContext(i, rate);
+  drawContext(i);
   await drawTimeline(i);
   await drawNotices();
 }
 
-function drawContext(index, rate) {
+function drawContext(index) {
   const canvas = $("#context");
   const ctx = canvas.getContext("2d");
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  const b = state.buildings;
-  const pool = indicesInView().filter((i) => b.units[i] >= 20);
-  const rates = pool.map((i) => (b.units[i] ? (100 * b.open_c_5y[i]) / b.units[i] : 0));
-  const max = d3.max(rates) || 1;
-  const bins = d3.bin().domain([0, max]).thresholds(30)(rates);
+
+  const pool = indicesPeerEligible();
+  const values = pool
+    .map((i) => (isRate() ? buildingRate(i) : buildingCount(i)))
+    .filter((v) => v != null && Number.isFinite(v));
+  const selectedVal = isRate() ? buildingRate(index) : buildingCount(index);
+  const inPeerPool = state.buildings.units[index] >= minPeerApartments();
+
+  if (!values.length || selectedVal == null) {
+    $("#percentile").textContent = values.length
+      ? "Selected building measure is unavailable (missing apartment denominator)."
+      : "No peer-eligible buildings in the current geographic view.";
+    return;
+  }
+
+  const max = d3.max(values) || 1;
+  const bins = d3.bin().domain([0, max]).thresholds(Math.min(30, Math.max(5, values.length)))(values);
   const x = d3.scaleLinear().domain([0, max]).range([40, w - 10]);
   const y = d3.scaleLinear().domain([0, d3.max(bins, (bin) => bin.length) || 1]).range([h - 24, 10]);
   ctx.fillStyle = "#c5d5d8";
@@ -425,18 +607,30 @@ function drawContext(index, rate) {
   ctx.strokeStyle = "#c2410c";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x(rate), 8);
-  ctx.lineTo(x(rate), h - 24);
+  ctx.moveTo(x(Math.min(selectedVal, max)), 8);
+  ctx.lineTo(x(Math.min(selectedVal, max)), h - 24);
   ctx.stroke();
   ctx.fillStyle = "#3f4f4d";
   ctx.font = "11px sans-serif";
   ctx.fillText("0", 40, h - 8);
-  ctx.fillText(max.toFixed(0), w - 36, h - 8);
+  ctx.fillText(isRate() ? max.toFixed(0) : fmt(Math.round(max)), w - 36, h - 8);
 
-  const below = rates.filter((r) => r <= rate).length;
-  const pct = pool.length ? Math.round((100 * below) / pool.length) : 0;
-  $("#percentile").textContent =
-    `${rate.toFixed(1)} per 100 apartments · about the ${pct}th percentile among ${fmt(pool.length)} buildings with ≥20 apartments in the current view.`;
+  const strictlyBelow = values.filter((v) => v < selectedVal).length;
+  const tied = values.filter((v) => v === selectedVal).length;
+  const n = values.length;
+  const unit = isRate() ? `${selectedVal.toFixed(1)} per 100 apartments` : `${fmt(selectedVal)} records`;
+  let peerNote;
+  if (!inPeerPool) {
+    peerNote = `${unit} · building is below the ≥${minPeerApartments()}-apartment peer threshold; marker shown against ${fmt(n)} peer-eligible buildings for context only.`;
+  } else if (n < 5) {
+    peerNote = `${unit} · only ${fmt(n)} peer-eligible buildings in view — too few for a stable percentile. ${strictlyBelow} strictly lower; ${tied} tied.`;
+  } else {
+    // Mid-rank percentile avoids overstating ties; report rank counts explicitly.
+    const midRank = strictlyBelow + (tied + 1) / 2;
+    const pct = (100 * midRank) / n;
+    peerNote = `${unit} · mid-rank percentile ${pct.toFixed(1)} among ${fmt(n)} peer-eligible buildings in the current view (${strictlyBelow} lower, ${tied} tied).`;
+  }
+  $("#percentile").textContent = peerNote;
 }
 
 async function ensureTimelines() {
@@ -551,20 +745,49 @@ async function drawNotices() {
 }
 
 function refresh() {
+  reconcileGeography();
   const indices = indicesInView();
+  // Drop brush members that left the geographic view.
+  if (state.brushed && state.brushed.size) {
+    const keep = new Set(indices.filter((i) => state.brushed.has(i)));
+    state.brushed = keep.size ? keep : null;
+  }
   renderChips();
   renderMap();
   renderKpis(indices);
   renderScatter(indices);
+  const plotted = indicesOnScatter(indices).length;
+  const peers = indicesPeerEligible(indices).length;
   const scope = [
     state.borough ? state.meta.boroughs[state.borough] : "All NYC",
-    state.ntaId ? "filtered neighborhood" : null,
+    state.ntaId ? (ntaFeature()?.properties?.name || "neighborhood") : null,
   ].filter(Boolean).join(" · ");
-  setStatus(`${scope} · ${fmt(indices.length)} eligible buildings · measure: ${measureLabel()}`);
+  setStatus(
+    `${scope} · ${fmt(indices.length)} eligible · ${fmt(plotted)} on scatter · ` +
+    `${fmt(peers)} peer-eligible (≥${minPeerApartments()} apts) · ${measureLabel()}`
+  );
+
   if (state.selected != null && !indices.includes(state.selected)) {
-    // Keep selection visible even if filtered out of plot population? Clear is clearer.
     state.selected = null;
     loadDetail();
+  } else if (state.selected != null) {
+    // Geography/measure changes must recompute peer comparisons even when selection stays.
+    drawContext(state.selected);
+    const b = state.buildings;
+    const i = state.selected;
+    const count = buildingCount(i);
+    const rate = buildingRate(i);
+    $("#detail-metrics").innerHTML = `
+      <div><strong>${fmt(count)}</strong><span>${esc(countLabel())}</span></div>
+      <div><strong>${rate == null ? "—" : rate.toFixed(1)}</strong><span>${esc(rateLabel())}</span></div>
+      <div><strong>${fmt(b.open_c_5y[i])}</strong><span>Open Class C (5y) · fixed</span></div>
+      <div><strong>${fmt(b.dates_bc_since_base[i])}</strong><span>Dates with B/C since 2012-10-01 · independent of measure</span></div>`;
+    const peerHead = $("#peer-heading");
+    if (peerHead) {
+      peerHead.textContent = b.units[i] >= minPeerApartments()
+        ? `Compared with peer-eligible buildings in view (≥${minPeerApartments()} apartments)`
+        : `Selected building has fewer than ${minPeerApartments()} apartments (outside peer callouts)`;
+    }
   }
 }
 
@@ -578,6 +801,7 @@ function resetAll() {
   $("#measure").value = state.measure;
   $("#borough").value = "";
   $("#search").value = "";
+  setError("");
   refresh();
   loadDetail();
 }
@@ -720,9 +944,10 @@ function bindPlotInteraction() {
     }
     if (!best) { tip.hidden = true; return; }
     const b = state.buildings;
-    const rate = b.units[best.i] ? (100 * b.open_c_5y[best.i]) / b.units[best.i] : 0;
+    const count = buildingCount(best.i);
+    const rate = buildingRate(best.i);
     tip.hidden = false;
-    tip.innerHTML = `<strong>${esc(b.address[best.i])}</strong><br>${fmt(b.open_c_5y[best.i])} open Class C (5y) · ${rate.toFixed(1)} / 100 apts`;
+    tip.innerHTML = `<strong>${esc(b.address[best.i])}</strong><br>${fmt(count)} records · ${rate == null ? "rate unavailable" : `${rate.toFixed(1)} / 100 apts`}`;
     tip.style.left = Math.min(mx + 12, rect.width - 220) + "px";
     tip.style.top = Math.max(0, my - 48) + "px";
   });
@@ -750,7 +975,12 @@ async function boot() {
       $("#defs").hidden = !open;
       $("#defs-btn").setAttribute("aria-expanded", String(open));
     };
-    $("#measure").onchange = () => { state.measure = $("#measure").value; refresh(); };
+    $("#measure").onchange = () => {
+      state.measure = $("#measure").value;
+      state.brushed = null;
+      state.plotZoom = null;
+      refresh();
+    };
     $("#borough").onchange = () => {
       state.borough = $("#borough").value;
       state.ntaId = null;
@@ -768,8 +998,22 @@ async function boot() {
       const btn = e.target.closest("[data-dismiss]");
       if (!btn) return;
       const key = btn.dataset.dismiss;
-      if (key === "borough") { state.borough = ""; state.plotZoom = null; }
-      if (key === "nta") { state.ntaId = null; state.plotZoom = null; }
+      if (key === "measure") {
+        state.measure = "rate_c_5y";
+        $("#measure").value = state.measure;
+        state.brushed = null;
+        state.plotZoom = null;
+      }
+      if (key === "borough") {
+        state.borough = "";
+        state.brushed = null;
+        state.plotZoom = null;
+      }
+      if (key === "nta") {
+        state.ntaId = null;
+        state.brushed = null;
+        state.plotZoom = null;
+      }
       if (key === "brush") state.brushed = null;
       if (key === "building") state.selected = null;
       $("#borough").value = state.borough;
@@ -791,20 +1035,19 @@ async function boot() {
         if (String(b.id[i]) === q) { hit = i; break; }
       }
       if (hit < 0) {
-        // Prefer addresses that start with the query; otherwise the match with the largest 5y Class C backlog.
+        // Prefer addresses that start with the query; otherwise the match with the largest active-measure count.
         let bestStart = -1, bestAny = -1;
         for (let i = 0; i < b.id.length; i++) {
           const addr = b.address[i].toLowerCase();
           if (!addr.includes(q)) continue;
-          if (addr.startsWith(q) && (bestStart < 0 || b.open_c_5y[i] > b.open_c_5y[bestStart])) bestStart = i;
-          if (bestAny < 0 || b.open_c_5y[i] > b.open_c_5y[bestAny]) bestAny = i;
+          if (addr.startsWith(q) && (bestStart < 0 || buildingCount(i) > buildingCount(bestStart))) bestStart = i;
+          if (bestAny < 0 || buildingCount(i) > buildingCount(bestAny)) bestAny = i;
         }
         hit = bestStart >= 0 ? bestStart : bestAny;
       }
       if (hit >= 0) {
-        // Keep the current geographic context; only select the building.
-        selectBuilding(hit);
-        refresh();
+        // Align geography so the selection is not cleared by an empty filter intersection.
+        selectBuilding(hit, { alignGeography: true });
         $("#detail-panel").scrollIntoView({ behavior: "smooth", block: "start" });
       } else setError("No eligible building matched that search.");
     });

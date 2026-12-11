@@ -19,8 +19,9 @@
   <aside id="defs" class="defs" hidden>
     <p><strong>Open</strong> means the record is marked open in the 30 Nov 2026 snapshot. It is not proof that a hazard is present today.</p>
     <p><strong>Eligible buildings</strong> are active HPD buildings with 3 or more apartments. Rates use apartment counts (<code>legalclassa</code>) only.</p>
+    <p><strong>Populations</strong>: eligible = all buildings in the current geography; scatter = eligible with ≥1 matching record (zeros omitted on log axes); peer-eligible = eligible with ≥20 apartments (rate rankings and peer distribution).</p>
     <p><strong>Last 5 years</strong> means inspection dates after 30 Nov 2021 through 30 Nov 2026. History charts start at 1 Oct 2012, when HPD’s published file begins.</p>
-    <p>A rate is not the share of apartments affected. Multiple records can concern one unit or shared spaces.</p>
+    <p>A rate is not the share of apartments affected. Multiple records can concern one unit or shared spaces. Gray on the map means no eligible apartments, not a zero rate.</p>
   </aside>
 
   <section class="controls" aria-label="Filters">
@@ -66,7 +67,7 @@
         <div class="panel-head">
           <div>
             <p class="eyebrow">02 / Buildings</p>
-            <h2>Count versus rate</h2>
+            <h2 id="plot-title">Count versus rate</h2>
           </div>
           <div class="kpis" id="kpis"></div>
         </div>
@@ -81,20 +82,20 @@
           <div id="plot-tooltip" class="tooltip" hidden></div>
           <div id="brush-rect" class="brush-rect" hidden></div>
         </div>
-        <p class="hint">Each point is one eligible building with ≥1 open Class C (5y). X = backlog count, Y = rate per 100 apts (log–log). <strong>Scroll</strong> zooms · <strong>drag</strong> brushes (pans when zoomed) · <strong>Shift-drag</strong> always brushes · click selects.</p>
+        <p id="plot-hint" class="hint">Loading building plot…</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Building</th>
                 <th>Apts</th>
-                <th>Open C (5y)</th>
-                <th>Per 100</th>
+                <th id="col-count">Count</th>
+                <th id="col-rate">Per 100</th>
               </tr>
             </thead>
             <tbody id="top-rows"></tbody>
           </table>
-          <p class="hint">Highest rates among buildings with ≥20 apartments in the current view.</p>
+          <p id="table-hint" class="hint">Highest values among peer-eligible buildings in the current view.</p>
         </div>
       </article>
     </section>
@@ -111,14 +112,14 @@
       <div id="detail-body" hidden>
         <div class="detail-grid">
           <div>
-            <h3>Compared with buildings in view (≥20 apartments)</h3>
-            <canvas id="context" width="520" height="160" aria-label="Rate distribution with selected building"></canvas>
+            <h3 id="peer-heading">Compared with peer-eligible buildings in view</h3>
+            <canvas id="context" width="520" height="160" aria-label="Peer distribution with selected building"></canvas>
             <p id="percentile" class="meta"></p>
           </div>
           <div id="detail-metrics" class="detail-metrics"></div>
         </div>
         <h3>Inspection-date history since 1 Oct 2012</h3>
-        <p class="hint">Bar height is records documented that day. Pre-2012 dates are omitted because the published file is not a complete history before then.</p>
+        <p class="hint">Independent of the Measure selector. Bar height is records documented that day. Pre-2012 dates are omitted because the published file is not a complete history before then.</p>
         <div id="timeline" class="timeline"></div>
         <p id="date-detail" class="meta" aria-live="polite"></p>
       </div>
@@ -135,6 +136,7 @@
           <button type="button" role="tab" id="tab-all" aria-selected="false">All notices</button>
         </div>
       </div>
+      <p class="hint">Evidence filters are independent of the Measure selector (Stage 7 will link them).</p>
       <div id="notices" class="notices">
         <p class="empty">Select a building to load notices for this snapshot.</p>
       </div>
