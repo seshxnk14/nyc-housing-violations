@@ -653,11 +653,14 @@ function drawContext(index) {
   ctx.font = "11px sans-serif";
   ctx.textAlign = "left";
   ctx.fillText("0", 40, h - 8);
-  // Label the true peer maximum, even when the draw domain fell back to 1.
-  const maxLabel = isRate() ? Number(peerMax).toFixed(peerMax === 0 ? 1 : 0) : fmt(Math.round(peerMax));
-  ctx.textAlign = "right";
-  ctx.fillText(maxLabel, w - 10, h - 8);
-  ctx.textAlign = "left";
+  // When peerMax is 0 the draw domain is [0, 1]; don't label the right end as 0.
+  // Hide that tick — "highest peer: 0" stays in the caption when above range.
+  if (peerMax > 0) {
+    const maxLabel = isRate() ? Number(peerMax).toFixed(0) : fmt(Math.round(peerMax));
+    ctx.textAlign = "right";
+    ctx.fillText(maxLabel, w - 10, h - 8);
+    ctx.textAlign = "left";
+  }
 
   const strictlyBelow = values.filter((v) => v < selectedVal).length;
   const tied = values.filter((v) => v === selectedVal).length;
