@@ -1,0 +1,11 @@
+scope,distinct_dates,groups,groups_pct,records,records_pct
+apartment recorded,1 date,1957171,72.62,2324368,44.97
+apartment recorded,2 dates,421401,15.64,1039029,20.1
+apartment recorded,3 dates,153949,5.71,581404,11.25
+apartment recorded,4-5 dates,105354,3.91,587232,11.36
+apartment recorded,6+ dates,57302,2.13,637094,12.32
+no apartment recorded,1 date,305574,63.47,348201,26.84
+no apartment recorded,2 dates,78830,16.37,185840,14.32
+no apartment recorded,3 dates,34095,7.08,123600,9.53
+no apartment recorded,4-5 dates,29676,6.16,160757,12.39
+no apartment recorded,6+ dates,33264,6.91,479055,36.92

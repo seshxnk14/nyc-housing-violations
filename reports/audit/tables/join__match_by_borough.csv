@@ -1,0 +1,6 @@
+borough,buildings_with_records,unmatched_buildings,unmatched_pct,records,records_in_unmatched,records_pct,open_bc_in_unmatched,borough_disagrees
+Manhattan,30369,39,0.128,2178570,456,0.021,122,0
+Bronx,32755,38,0.116,3396106,394,0.012,85,0
+Brooklyn,101331,65,0.064,4325537,372,0.009,113,0
+Queens,64232,68,0.106,1395215,276,0.02,145,0
+Staten Island,10059,20,0.199,193624,300,0.155,51,0

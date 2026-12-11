@@ -1,0 +1,488 @@
+{
+ "snapshot": "2026-11-30",
+ "eligible_buildings": 159222,
+ "eligible_apartments": 2714243,
+ "nta_filled_from_tract": 10772,
+ "borough": {
+  "boroughs": [
+   {
+    "borough": "Manhattan",
+    "buildings": 27704,
+    "apartments": 940368,
+    "open_c": 98413,
+    "open_c_5y": 62088,
+    "open_c_per_100": 10.47,
+    "open_c_5y_per_100": 6.6,
+    "share_of_city_open_c_5y": 18.5,
+    "share_of_city_apartments": 34.6,
+    "concentration_ratio": 0.53
+   },
+   {
+    "borough": "Bronx",
+    "buildings": 22242,
+    "apartments": 480112,
+    "open_c": 161490,
+    "open_c_5y": 123060,
+    "open_c_per_100": 33.64,
+    "open_c_5y_per_100": 25.63,
+    "share_of_city_open_c_5y": 36.7,
+    "share_of_city_apartments": 17.7,
+    "concentration_ratio": 2.07
+   },
+   {
+    "borough": "Brooklyn",
+    "buildings": 73203,
+    "apartments": 794181,
+    "open_c": 188799,
+    "open_c_5y": 107956,
+    "open_c_per_100": 23.77,
+    "open_c_5y_per_100": 13.59,
+    "share_of_city_open_c_5y": 32.2,
+    "share_of_city_apartments": 29.3,
+    "concentration_ratio": 1.1
+   },
+   {
+    "borough": "Queens",
+    "buildings": 34397,
+    "apartments": 472489,
+    "open_c": 60738,
+    "open_c_5y": 38906,
+    "open_c_per_100": 12.85,
+    "open_c_5y_per_100": 8.23,
+    "share_of_city_open_c_5y": 11.6,
+    "share_of_city_apartments": 17.4,
+    "concentration_ratio": 0.67
+   },
+   {
+    "borough": "Staten Island",
+    "buildings": 1676,
+    "apartments": 27093,
+    "open_c": 4226,
+    "open_c_5y": 3268,
+    "open_c_per_100": 15.6,
+    "open_c_5y_per_100": 12.06,
+    "share_of_city_open_c_5y": 1.0,
+    "share_of_city_apartments": 1.0,
+    "concentration_ratio": 1.0
+   }
+  ],
+  "city_open_c_5y": 335278,
+  "city_apartments": 2714243
+ },
+ "normalization": {
+  "buildings_20plus": 29386,
+  "with_open_c_5y": 16007,
+  "top40_overlap": 16,
+  "top5pct_n": 800,
+  "high_on_both": 495,
+  "examples_both": [
+   {
+    "address": "765 LINCOLN AVENUE",
+    "boro": "Brooklyn",
+    "units": 294,
+    "open_c_5y": 381,
+    "rate": 129.6
+   },
+   {
+    "address": "2265 OLINVILLE AVENUE",
+    "boro": "Bronx",
+    "units": 40,
+    "open_c_5y": 378,
+    "rate": 945.0
+   },
+   {
+    "address": "8501 FT HAMILTON PARKWAY",
+    "boro": "Brooklyn",
+    "units": 51,
+    "open_c_5y": 297,
+    "rate": 582.4
+   },
+   {
+    "address": "331 EAST 132 STREET",
+    "boro": "Bronx",
+    "units": 221,
+    "open_c_5y": 261,
+    "rate": 118.1
+   },
+   {
+    "address": "655 EAST 234 STREET",
+    "boro": "Bronx",
+    "units": 55,
+    "open_c_5y": 241,
+    "rate": 438.2
+   },
+   {
+    "address": "2179 WASHINGTON AVENUE",
+    "boro": "Bronx",
+    "units": 34,
+    "open_c_5y": 238,
+    "rate": 700.0
+   },
+   {
+    "address": "3475 BIVONA STREET",
+    "boro": "Bronx",
+    "units": 148,
+    "open_c_5y": 234,
+    "rate": 158.1
+   },
+   {
+    "address": "1726 DAVIDSON AVENUE",
+    "boro": "Bronx",
+    "units": 74,
+    "open_c_5y": 222,
+    "rate": 300.0
+   }
+  ]
+ },
+ "nta": {
+  "ntas": 203,
+  "ntas_stable": 170,
+  "unassigned_buildings": 243,
+  "top15_rate_count_overlap": 6,
+  "top_rate": [
+   {
+    "nta": "Belmont",
+    "borough": "Bronx",
+    "buildings": 787,
+    "apartments": 12827,
+    "open_c_5y": 6542,
+    "open_c_5y_per_100": 51.0,
+    "open_c": 8113,
+    "open_c_per_100": 63.25,
+    "pct_buildings_with_any_record": 98.5
+   },
+   {
+    "nta": "Fordham Heights",
+    "borough": "Bronx",
+    "buildings": 345,
+    "apartments": 11153,
+    "open_c_5y": 5234,
+    "open_c_5y_per_100": 46.93,
+    "open_c": 6260,
+    "open_c_per_100": 56.13,
+    "pct_buildings_with_any_record": 99.4
+   },
+   {
+    "nta": "East Flatbush-Rugby",
+    "borough": "Brooklyn",
+    "buildings": 1085,
+    "apartments": 7433,
+    "open_c_5y": 3255,
+    "open_c_5y_per_100": 43.79,
+    "open_c": 5272,
+    "open_c_per_100": 70.93,
+    "pct_buildings_with_any_record": 96.8
+   },
+   {
+    "nta": "East Flatbush-Remsen Village",
+    "borough": "Brooklyn",
+    "buildings": 1458,
+    "apartments": 10776,
+    "open_c_5y": 4715,
+    "open_c_5y_per_100": 43.75,
+    "open_c": 7735,
+    "open_c_per_100": 71.78,
+    "pct_buildings_with_any_record": 97.5
+   },
+   {
+    "nta": "Wakefield-Woodlawn",
+    "borough": "Bronx",
+    "buildings": 1003,
+    "apartments": 9513,
+    "open_c_5y": 3742,
+    "open_c_5y_per_100": 39.34,
+    "open_c": 5226,
+    "open_c_per_100": 54.94,
+    "pct_buildings_with_any_record": 94.9
+   },
+   {
+    "nta": "Tremont",
+    "borough": "Bronx",
+    "buildings": 698,
+    "apartments": 12709,
+    "open_c_5y": 4790,
+    "open_c_5y_per_100": 37.69,
+    "open_c": 6037,
+    "open_c_per_100": 47.5,
+    "pct_buildings_with_any_record": 99.0
+   },
+   {
+    "nta": "Highbridge",
+    "borough": "Bronx",
+    "buildings": 445,
+    "apartments": 12639,
+    "open_c_5y": 4606,
+    "open_c_5y_per_100": 36.44,
+    "open_c": 5535,
+    "open_c_per_100": 43.79,
+    "pct_buildings_with_any_record": 97.3
+   },
+   {
+    "nta": "Hunts Point",
+    "borough": "Bronx",
+    "buildings": 315,
+    "apartments": 5590,
+    "open_c_5y": 2017,
+    "open_c_5y_per_100": 36.08,
+    "open_c": 2586,
+    "open_c_per_100": 46.26,
+    "pct_buildings_with_any_record": 94.9
+   }
+  ],
+  "top_count": [
+   {
+    "nta": "Harlem (North)",
+    "borough": "Manhattan",
+    "buildings": 1503,
+    "apartments": 35290,
+    "open_c_5y": 8889,
+    "open_c_5y_per_100": 25.19,
+    "open_c": 11470,
+    "open_c_per_100": 32.5,
+    "pct_buildings_with_any_record": 97.9
+   },
+   {
+    "nta": "Flatbush",
+    "borough": "Brooklyn",
+    "buildings": 823,
+    "apartments": 25435,
+    "open_c_5y": 8114,
+    "open_c_5y_per_100": 31.9,
+    "open_c": 10876,
+    "open_c_per_100": 42.76,
+    "pct_buildings_with_any_record": 97.1
+   },
+   {
+    "nta": "Concourse-Concourse Village",
+    "borough": "Bronx",
+    "buildings": 819,
+    "apartments": 29684,
+    "open_c_5y": 7949,
+    "open_c_5y_per_100": 26.78,
+    "open_c": 10093,
+    "open_c_per_100": 34.0,
+    "pct_buildings_with_any_record": 97.3
+   },
+   {
+    "nta": "Crown Heights (North)",
+    "borough": "Brooklyn",
+    "buildings": 2830,
+    "apartments": 31791,
+    "open_c_5y": 7878,
+    "open_c_5y_per_100": 24.78,
+    "open_c": 13134,
+    "open_c_per_100": 41.31,
+    "pct_buildings_with_any_record": 96.0
+   },
+   {
+    "nta": "Washington Heights (South)",
+    "borough": "Manhattan",
+    "buildings": 858,
+    "apartments": 28217,
+    "open_c_5y": 6740,
+    "open_c_5y_per_100": 23.89,
+    "open_c": 9572,
+    "open_c_per_100": 33.92,
+    "pct_buildings_with_any_record": 99.3
+   },
+   {
+    "nta": "Belmont",
+    "borough": "Bronx",
+    "buildings": 787,
+    "apartments": 12827,
+    "open_c_5y": 6542,
+    "open_c_5y_per_100": 51.0,
+    "open_c": 8113,
+    "open_c_per_100": 63.25,
+    "pct_buildings_with_any_record": 98.5
+   },
+   {
+    "nta": "Bedford Park",
+    "borough": "Bronx",
+    "buildings": 677,
+    "apartments": 22225,
+    "open_c_5y": 6464,
+    "open_c_5y_per_100": 29.08,
+    "open_c": 8514,
+    "open_c_per_100": 38.31,
+    "pct_buildings_with_any_record": 98.7
+   },
+   {
+    "nta": "Mount Hope",
+    "borough": "Bronx",
+    "buildings": 566,
+    "apartments": 19340,
+    "open_c_5y": 6332,
+    "open_c_5y_per_100": 32.74,
+    "open_c": 7908,
+    "open_c_per_100": 40.89,
+    "pct_buildings_with_any_record": 98.1
+   }
+  ],
+  "city_rate_stable": 12.4
+ },
+ "age_history": {
+  "age_by_borough": [
+   {
+    "borough": "Manhattan",
+    "older_than_5y": 36325,
+    "1_to_5y": 36993,
+    "under_1y": 25095,
+    "total_open_c": 98413,
+    "pct_older_than_5y": 36.9
+   },
+   {
+    "borough": "Bronx",
+    "older_than_5y": 38430,
+    "1_to_5y": 73375,
+    "under_1y": 49685,
+    "total_open_c": 161490,
+    "pct_older_than_5y": 23.8
+   },
+   {
+    "borough": "Brooklyn",
+    "older_than_5y": 80843,
+    "1_to_5y": 67416,
+    "under_1y": 40540,
+    "total_open_c": 188799,
+    "pct_older_than_5y": 42.8
+   },
+   {
+    "borough": "Queens",
+    "older_than_5y": 21832,
+    "1_to_5y": 25200,
+    "under_1y": 13706,
+    "total_open_c": 60738,
+    "pct_older_than_5y": 35.9
+   },
+   {
+    "borough": "Staten Island",
+    "older_than_5y": 958,
+    "1_to_5y": 1650,
+    "under_1y": 1618,
+    "total_open_c": 4226,
+    "pct_older_than_5y": 22.7
+   }
+  ],
+  "buildings_compared_for_concentration": 500,
+  "spread_examples": [
+   {
+    "id": 808705,
+    "address": "765 LINCOLN AVENUE",
+    "boro": "Brooklyn",
+    "units": 294,
+    "open_c_5y": 381,
+    "dates_bc_5y": 384,
+    "peak_date_open_c": 17,
+    "share_on_peak_date": 0.045
+   },
+   {
+    "id": 100292,
+    "address": "2265 OLINVILLE AVENUE",
+    "boro": "Bronx",
+    "units": 40,
+    "open_c_5y": 378,
+    "dates_bc_5y": 154,
+    "peak_date_open_c": 22,
+    "share_on_peak_date": 0.058
+   },
+   {
+    "id": 65175,
+    "address": "530 EAST 169 STREET",
+    "boro": "Bronx",
+    "units": 321,
+    "open_c_5y": 302,
+    "dates_bc_5y": 401,
+    "peak_date_open_c": 15,
+    "share_on_peak_date": 0.05
+   },
+   {
+    "id": 296978,
+    "address": "8501 FT HAMILTON PARKWAY",
+    "boro": "Brooklyn",
+    "units": 51,
+    "open_c_5y": 297,
+    "dates_bc_5y": 131,
+    "peak_date_open_c": 40,
+    "share_on_peak_date": 0.135
+   },
+   {
+    "id": 934917,
+    "address": "331 EAST 132 STREET",
+    "boro": "Bronx",
+    "units": 221,
+    "open_c_5y": 261,
+    "dates_bc_5y": 240,
+    "peak_date_open_c": 22,
+    "share_on_peak_date": 0.084
+   }
+  ],
+  "concentrated_examples": [
+   {
+    "id": 96836,
+    "address": "1482 MONTGOMERY AVENUE",
+    "boro": "Bronx",
+    "units": 49,
+    "open_c_5y": 215,
+    "dates_bc_5y": 89,
+    "peak_date_open_c": 152,
+    "share_on_peak_date": 0.707
+   },
+   {
+    "id": 67520,
+    "address": "374 EAST 209 STREET",
+    "boro": "Bronx",
+    "units": 27,
+    "open_c_5y": 164,
+    "dates_bc_5y": 18,
+    "peak_date_open_c": 144,
+    "share_on_peak_date": 0.878
+   },
+   {
+    "id": 61042,
+    "address": "3433 DEKALB AVENUE",
+    "boro": "Bronx",
+    "units": 82,
+    "open_c_5y": 116,
+    "dates_bc_5y": 18,
+    "peak_date_open_c": 92,
+    "share_on_peak_date": 0.793
+   },
+   {
+    "id": 65029,
+    "address": "101 EAST 168 STREET",
+    "boro": "Bronx",
+    "units": 46,
+    "open_c_5y": 109,
+    "dates_bc_5y": 154,
+    "peak_date_open_c": 57,
+    "share_on_peak_date": 0.523
+   },
+   {
+    "id": 118940,
+    "address": "2910 WALLACE AVENUE",
+    "boro": "Bronx",
+    "units": 98,
+    "open_c_5y": 103,
+    "dates_bc_5y": 103,
+    "peak_date_open_c": 74,
+    "share_on_peak_date": 0.718
+   }
+  ],
+  "pct_concentrated_half_or_more": 2.2,
+  "pct_spread_20plus_dates": 70.6
+ },
+ "context": {
+  "example": {
+   "id": 808705,
+   "address": "765 LINCOLN AVENUE",
+   "borough": "Brooklyn",
+   "units": 294,
+   "open_c_5y": 381,
+   "rate_c_5y": 129.6,
+   "nta": "East New York-City Line",
+   "city_percentile_among_20plus": 98.1,
+   "borough_percentile_among_20plus": 98.5
+  }
+ }
+}

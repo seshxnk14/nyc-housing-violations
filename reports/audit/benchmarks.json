@@ -1,0 +1,260 @@
+{
+ "snapshot_date": "2026-11-30",
+ "checks": [
+  {
+   "name": "SI violation records",
+   "expected": 193624,
+   "got": 193624,
+   "pass": true
+  },
+  {
+   "name": "SI buildings with records",
+   "expected": 10059,
+   "got": 10059,
+   "pass": true
+  },
+  {
+   "name": "SI open",
+   "expected": 71803,
+   "got": 71803,
+   "pass": true
+  },
+  {
+   "name": "SI closed",
+   "expected": 121821,
+   "got": 121821,
+   "pass": true
+  },
+  {
+   "name": "SI class A",
+   "expected": 35290,
+   "got": 35290,
+   "pass": true
+  },
+  {
+   "name": "SI class B",
+   "expected": 98012,
+   "got": 98012,
+   "pass": true
+  },
+  {
+   "name": "SI class C",
+   "expected": 35615,
+   "got": 35615,
+   "pass": true
+  },
+  {
+   "name": "SI class I",
+   "expected": 24707,
+   "got": 24707,
+   "pass": true
+  },
+  {
+   "name": "SI duplicate violation IDs",
+   "expected": 0,
+   "got": 0,
+   "pass": true
+  },
+  {
+   "name": "SI earliest inspection date",
+   "expected": "1976-04-06",
+   "got": "1976-04-06",
+   "pass": true
+  },
+  {
+   "name": "SI latest inspection date",
+   "expected": "2026-11-29",
+   "got": "2026-11-29",
+   "pass": true
+  },
+  {
+   "name": "SI earliest notice issue date",
+   "expected": "1974-07-09",
+   "got": "1974-07-09",
+   "pass": true
+  },
+  {
+   "name": "SI latest notice issue date",
+   "expected": "2026-11-27",
+   "got": "2026-11-27",
+   "pass": true
+  },
+  {
+   "name": "SI earliest valid status date",
+   "expected": "1979-06-15",
+   "got": "1979-06-15",
+   "pass": true
+  },
+  {
+   "name": "SI invalid current-status dates",
+   "expected": 3,
+   "got": 3,
+   "pass": true
+  },
+  {
+   "name": "SI missing notice issue dates",
+   "expected": 24972,
+   "got": 24972,
+   "pass": true
+  },
+  {
+   "name": "SI buildings with open Class C",
+   "expected": 2138,
+   "got": 2138,
+   "pass": true
+  },
+  {
+   "name": "SI open Class C records",
+   "expected": 9031,
+   "got": 9031,
+   "pass": true
+  },
+  {
+   "name": "SI open Class C with no issue date",
+   "expected": 31,
+   "got": 31,
+   "pass": true
+  },
+  {
+   "name": "total records",
+   "expected": 2774,
+   "got": 2774,
+   "pass": true
+  },
+  {
+   "name": "open records",
+   "expected": 363,
+   "got": 363,
+   "pass": true
+  },
+  {
+   "name": "closed records",
+   "expected": 2411,
+   "got": 2411,
+   "pass": true
+  },
+  {
+   "name": "distinct inspection dates",
+   "expected": 333,
+   "got": 333,
+   "pass": true
+  },
+  {
+   "name": "reissued records",
+   "expected": 2,
+   "got": 2,
+   "pass": true
+  },
+  {
+   "name": "open class A",
+   "expected": 44,
+   "got": 44,
+   "pass": true
+  },
+  {
+   "name": "open class B",
+   "expected": 183,
+   "got": 183,
+   "pass": true
+  },
+  {
+   "name": "open class C",
+   "expected": 136,
+   "got": 136,
+   "pass": true
+  },
+  {
+   "name": "open class I",
+   "expected": 0,
+   "got": 0,
+   "pass": true
+  },
+  {
+   "name": "open B+C",
+   "expected": 319,
+   "got": 319,
+   "pass": true
+  },
+  {
+   "name": "distinct dates with B/C findings",
+   "expected": 316,
+   "got": 316,
+   "pass": true
+  },
+  {
+   "name": "oldest issue date among open records",
+   "expected": "2008-11-18",
+   "got": "2008-11-18",
+   "pass": true
+  },
+  {
+   "name": "oldest open Class C issue date",
+   "expected": "2018-11-07",
+   "got": "2018-11-07",
+   "pass": true
+  },
+  {
+   "name": "earliest inspection date",
+   "expected": "1989-08-09",
+   "got": "1989-08-09",
+   "pass": true
+  },
+  {
+   "name": "latest inspection date",
+   "expected": "2026-11-17",
+   "got": "2026-11-17",
+   "pass": true
+  },
+  {
+   "name": "violation 19398223 present as open Class C on 2026-11-17",
+   "expected": "C|Open|2026-11-17",
+   "got": "C|Open|2026-11-17",
+   "pass": true
+  },
+  {
+   "name": "769127 total",
+   "expected": 2707,
+   "got": 2707,
+   "pass": true
+  },
+  {
+   "name": "769127 open",
+   "expected": 454,
+   "got": 454,
+   "pass": true
+  },
+  {
+   "name": "769127 distinct inspection dates",
+   "expected": 343,
+   "got": 343,
+   "pass": true
+  },
+  {
+   "name": "769123 total",
+   "expected": 2530,
+   "got": 2530,
+   "pass": true
+  },
+  {
+   "name": "769123 open",
+   "expected": 117,
+   "got": 117,
+   "pass": true
+  },
+  {
+   "name": "769123 distinct inspection dates",
+   "expected": 335,
+   "got": 335,
+   "pass": true
+  }
+ ],
+ "passed": 41,
+ "failed": 0,
+ "age_dependent_info": {
+  "open_class_c_issued_over_365_days_before_snapshot": 70,
+  "distinct_dates_among_those": 21,
+  "recent_bc_finding_dates_inclusive_0_365": 50,
+  "recent_bc_findings": 428,
+  "note": "Prototype used preparation date 2026-12-01; these use snapshot date 2026-11-30."
+ }
+}

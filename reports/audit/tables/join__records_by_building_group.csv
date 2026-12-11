@@ -1,0 +1,8 @@
+building_group,buildings_with_records,records,records_pct,open,open_bc,open_bc_pct,open_c,open_c_pct,open_c_inspected_last_5_years,pct
+1: not in building file,230,1798,0.02,786,516,0.03,133,0.02,67,0.02
+2: inactive or pending record,2940,45187,0.39,433,288,0.01,76,0.01,8,0.0
+"3: active, not a standing building",385,4645,0.04,3710,2906,0.15,713,0.12,358,0.1
+"4: active, no apartments recorded",2944,79866,0.7,30847,18549,0.93,5064,0.85,2093,0.57
+"5: active, 1-2 apartments",84006,1063006,9.25,604556,425436,21.35,79275,13.24,27500,7.53
+"6: active, 3+ apartments, NYCHA",436,2651,0.02,2062,1460,0.07,170,0.03,0,0.0
+"7: active, 3+ apartments, other",147805,10291899,89.58,2308325,1543320,77.46,513496,85.74,335397,91.78

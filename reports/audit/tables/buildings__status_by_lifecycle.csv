@@ -1,0 +1,16 @@
+recordstatus,lifecycle,buildings,apartments
+Active,Building,351550,3020451
+Active,Land,3238,3046
+Active,UnderConstruction,427,461
+Active,Planned,9,3
+Active,Demolished,1,0
+Inactive,Building,12255,10679
+Inactive,Demolished,10669,47733
+Inactive,Land,1733,3989
+Inactive,Planned,509,3092
+Inactive,UnderConstruction,19,185
+Inactive,Undetermined,3,12
+Pending,Building,1493,
+Pending,Planned,14,270
+Pending,Land,9,
+Pending,UnderConstruction,5,17

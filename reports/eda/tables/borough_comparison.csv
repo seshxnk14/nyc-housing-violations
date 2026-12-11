@@ -1,0 +1,6 @@
+borough,buildings,apartments,open_c,open_c_5y,open_c_per_100,open_c_5y_per_100,share_of_city_open_c_5y,share_of_city_apartments,concentration_ratio
+Manhattan,27704,940368,98413,62088,10.47,6.6,18.5,34.6,0.53
+Bronx,22242,480112,161490,123060,33.64,25.63,36.7,17.7,2.07
+Brooklyn,73203,794181,188799,107956,23.77,13.59,32.2,29.3,1.1
+Queens,34397,472489,60738,38906,12.85,8.23,11.6,17.4,0.67
+Staten Island,1676,27093,4226,3268,15.6,12.06,1.0,1.0,1.0

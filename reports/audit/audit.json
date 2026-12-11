@@ -1,0 +1,317 @@
+{
+ "header": {
+  "snapshot_date": "2026-11-30",
+  "coverage_base_date": "2012-10-01",
+  "violation_rows": 11489052,
+  "building_rows": 381934,
+  "building_file": "Buildings_Subject_to_HPD_Jurisdiction_20261130.csv",
+  "building_file_sha256": "843ea6b0075c2db383e096cbf40e99b5718652b4c284571390416ecd8e298ab3",
+  "staged_utc": "2026-12-10T16:48:34.320156+00:00",
+  "audit_seconds": 580.2,
+  "staging_seconds": {
+   "parse_and_insert": 143.1,
+   "buildings_and_indexes": 22.2
+  },
+  "database_bytes": 6174826496,
+  "benchmarks": "41/41 PASS"
+ },
+ "sections": {
+  "integrity": {
+   "title": "Integrity",
+   "facts": {
+    "rows": 11489052,
+    "all_boroughs_match_manifest": true,
+    "duplicate_violation_ids": 0,
+    "buildings_in_more_than_one_borough": 0,
+    "bbl_present": 11478945,
+    "bbl_borough_digit_mismatch": 1194,
+    "bbl_not_ten_digits": 1182,
+    "ids_above_gap": 2,
+    "max_id_below_gap": 19495492,
+    "unexpected_source_fields": {}
+   },
+   "notes": [
+    "Duplicate violation IDs across all boroughs: 0.",
+    "Building IDs appearing under more than one borough: 0.",
+    "BBL present on 11,478,945 records; first digit disagrees with the borough on 1,194; not ten digits on 1,182."
+   ],
+   "seconds": 35.9
+  },
+  "coverage": {
+   "title": "Coverage",
+   "facts": {
+    "earliest_closed_status_date": "2012-10-01",
+    "closed_with_status_before_base": 0,
+    "pct_records_inspected_before_base": 17.04,
+    "pct_open_records_inspected_before_base": 23.13,
+    "records_by_month_last_14_months": {
+     "2025-10": 70075,
+     "2025-11": 130689,
+     "2025-12": 66522,
+     "2026-01": 63230,
+     "2026-02": 61291,
+     "2026-03": 72297,
+     "2026-04": 89778,
+     "2026-05": 120056,
+     "2026-06": 70598,
+     "2026-07": 62566,
+     "2026-08": 63069,
+     "2026-09": 73706,
+     "2026-10": 76406,
+     "2026-11": 125592
+    }
+   },
+   "notes": [],
+   "seconds": 38.0
+  },
+  "dates": {
+   "title": "Date semantics",
+   "facts": {
+    "missing_pct": {
+     "inspectiondate": 0.0,
+     "approveddate": 0.0,
+     "originalcertifybydate": 7.63,
+     "originalcorrectbydate": 7.63,
+     "newcertifybydate": 99.16,
+     "newcorrectbydate": 99.16,
+     "certifieddate": 64.13,
+     "novissueddate": 7.63,
+     "currentstatusdate": 0.0
+    },
+    "missing_issue_date_total": 876621,
+    "missing_issue_date_class_i_pct": 99.0
+   },
+   "notes": [],
+   "seconds": 66.8
+  },
+  "status": {
+   "title": "Status semantics",
+   "facts": {
+    "status_ids_with_more_than_one_label": 0,
+    "status_ids_on_both_open_and_closed": 17,
+    "dismissed_pct_of_closed": 39.33,
+    "open_records": 2950719,
+    "open_age_pct_all_classes": {
+     "1: under 90 days": 8.7,
+     "2: 90-364 days": 10.7,
+     "3: 1 to under 5 years": 33.8,
+     "4: 5 years or more, since base date": 23.8,
+     "6: inspected before base date": 23.1
+    },
+    "open_age_pct_class_c": {
+     "1: under 90 days": 9.9,
+     "2: 90-364 days": 13.2,
+     "3: 1 to under 5 years": 37.8,
+     "4: 5 years or more, since base date": 20.3,
+     "6: inspected before base date": 18.7
+    }
+   },
+   "notes": [
+    "Detailed statuses that appear under both Open and Close: 17. The detailed status alone does not determine the open/closed flag."
+   ],
+   "seconds": 44.9
+  },
+  "reissues": {
+   "title": "Reissued notices",
+   "facts": {
+    "reissued_records": 820322,
+    "reissued_open_pct": 44.1,
+    "exact_duplicate_groups": 28471,
+    "exact_duplicate_surplus_records": 30009,
+    "exact_duplicate_surplus_pct": 0.261,
+    "mixed_original_reissued_groups": 36,
+    "notices": 5483146,
+    "records_per_notice_median": 1,
+    "records_per_notice_p90": 4,
+    "records_per_notice_p99": 10,
+    "records_per_notice_max": 435,
+    "notices_spanning_buildings": 55,
+    "notices_mixing_types": 10
+   },
+   "notes": [
+    "5,483,146 notices; records per notice: median 1, 90th percentile 4, 99th 10, maximum 435. Notices spanning more than one building: 55; mixing Original and Reissued: 10."
+   ],
+   "seconds": 216.5
+  },
+  "recurrence": {
+   "title": "Recurrence feasibility",
+   "facts": {
+    "distinct_apartment_values": 15864,
+    "apartment_values_standard_pct": 96.21,
+    "apartment_groups": 2695177,
+    "apartment_groups_on_2plus_dates_pct": 27.38,
+    "consecutive_pairs": 2076783,
+    "pairs_closed_before_later_finding": 841249,
+    "pairs_closed_before_later_finding_pct": 40.5
+   },
+   "notes": [],
+   "seconds": 73.1
+  },
+  "categories": {
+   "title": "Condition categories",
+   "facts": {
+    "distinct_order_numbers": 400,
+    "records_without_order_number": 0,
+    "coverage_pct_top_10": 52.1,
+    "coverage_pct_top_25": 75.36,
+    "coverage_pct_top_50": 88.96,
+    "coverage_pct_top_100": 97.18,
+    "coverage_pct_top_150": 99.25,
+    "order_numbers_split_across_classes": 106,
+    "records_in_split_order_numbers_pct": 57.54,
+    "glossary_entries": 382,
+    "records_whose_order_is_in_unofficial_glossary_pct": 94.83
+   },
+   "notes": [
+    "400 distinct order numbers. The top 25 cover 75.36% of records, the top 50 88.96%, the top 100 97.18% and the top 150 99.25%.",
+    "106 order numbers are issued in more than one class (largest class under 99% of their records); they hold 57.54% of all records. A category scheme must keep class separate."
+   ],
+   "seconds": 18.4
+  },
+  "buildings": {
+   "title": "Building file",
+   "facts": {
+    "building_rows": 381934,
+    "duplicate_building_ids": 0,
+    "active_buildings": 351550,
+    "active_apartment_units": 3020451,
+    "registered_pct[0: missing]": 5.3,
+    "registered_pct[1: zero]": 13.0,
+    "registered_pct[2: 1-2]": 25.3,
+    "registered_pct[3: 3-5]": 89.0,
+    "registered_pct[4: 6-9]": 99.4,
+    "registered_pct[5: 10-19]": 99.7,
+    "registered_pct[6: 20-49]": 99.9,
+    "registered_pct[7: 50-99]": 99.9,
+    "registered_pct[8: 100+]": 99.8,
+    "active_buildings_with_rooms_but_no_apartments": 1841,
+    "rooms_in_those_buildings": 155817,
+    "tax_lots_with_several_buildings": 5048,
+    "buildings_on_shared_lots": 21966,
+    "most_buildings_on_one_lot": 248
+   },
+   "notes": [
+    "1,841 active buildings have rooms (legalclassb) but no apartments; they hold 155,817 rooms. A per-apartment rate is undefined for them.",
+    "5,048 tax lots hold more than one active building (21,966 buildings; up to 248 on one lot). Joining by lot instead of building ID would merge them."
+   ],
+   "seconds": 1.6
+  },
+  "join": {
+   "title": "Join to the building file",
+   "facts": {
+    "unmatched_buildings": 230,
+    "records_in_unmatched_buildings": 1798,
+    "records_in_unmatched_pct": 0.016,
+    "open_bc_pct[1: not in building file]": 0.03,
+    "open_bc_pct[2: inactive or pending record]": 0.01,
+    "open_bc_pct[3: active, not a standing building]": 0.15,
+    "open_bc_pct[4: active, no apartments recorded]": 0.93,
+    "open_bc_pct[5: active, 1-2 apartments]": 21.35,
+    "open_bc_pct[6: active, 3+ apartments, NYCHA]": 0.07,
+    "open_bc_pct[7: active, 3+ apartments, other]": 77.46
+   },
+   "notes": [],
+   "seconds": 0.4
+  },
+  "denominators": {
+   "title": "Rate denominators",
+   "facts": {
+    "candidate_populations": {
+     "active, 1+ apartments": {
+      "buildings": 336980,
+      "apartments": 3020451
+     },
+     "active, 3+ apartments": {
+      "buildings": 159222,
+      "apartments": 2714243
+     },
+     "active, 3+ apartments, excluding NYCHA": {
+      "buildings": 157538,
+      "apartments": 2570089
+     },
+     "active, 6+ apartments": {
+      "buildings": 71268,
+      "apartments": 2415795
+     },
+     "active, 1-2 apartments (for contrast)": {
+      "buildings": 177758,
+      "apartments": 306208
+     }
+    },
+    "borough_open_c_last_5y_per_100": {
+     "Manhattan": 6.61,
+     "Bronx": 25.64,
+     "Brooklyn": 13.6,
+     "Queens": 8.24,
+     "Staten Island": 12.06,
+     "All": 12.36
+    },
+    "top50_overlap_by_minimum_apartments": {
+     "3": 6,
+     "6": 10,
+     "10": 18,
+     "20": 18
+    }
+   },
+   "notes": [],
+   "seconds": 1.8
+  },
+  "geography": {
+   "title": "Geography",
+   "facts": {
+    "records_missing_nta_pct": 0.02,
+    "nta_distinct_names": 204,
+    "nta_names_cut": 2,
+    "nta_names_unresolved": 0,
+    "buildings_with_records": 238746,
+    "buildings_with_several_values": {
+     "nta": 3,
+     "censustract": 4,
+     "communityboard": 1
+    },
+    "buildings_with_records_but_no_nta": 104,
+    "violation_tracts_consistent_with_2020_pct": 100.0,
+    "eligible_apartments_unplaceable_in_neighborhood_pct": 0.36,
+    "eligible_apartments_with_valid_community_district_pct": 99.93
+   },
+   "notes": [
+    "Of 238,746 buildings with records, 3 carry more than one neighborhood name, 4 more than one tract and 1 more than one community district; 104 have no neighborhood on any record."
+   ],
+   "seconds": 37.4
+  },
+  "policy": {
+   "title": "Policy regime",
+   "facts": {
+    "heat_order_numbers": [
+     "670",
+     "666",
+     "970",
+     "966",
+     "674"
+    ],
+    "october_pct_building_dates_with_2plus_apartments": {
+     "2019": 5.7,
+     "2020": 6.1,
+     "2021": 4.5,
+     "2022": 5.4,
+     "2023": 6.7,
+     "2024": 12.6,
+     "2025": 16.1,
+     "2026": 27.7
+    },
+    "october_records": {
+     "2019": 656,
+     "2020": 575,
+     "2021": 637,
+     "2022": 1129,
+     "2023": 1565,
+     "2024": 1293,
+     "2025": 1861,
+     "2026": 2588
+    }
+   },
+   "notes": [],
+   "seconds": 29.3
+  }
+ }
+}

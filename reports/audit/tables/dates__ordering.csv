@@ -1,0 +1,8 @@
+check,records,pct_of_all
+approved before inspection,275915,2.402
+notice issued before inspection,27267,0.237
+notice issued before approval,2145,0.019
+status date before inspection,1227,0.011
+certified before inspection,25270,0.22
+status date after snapshot,117,0.001
+inspection after snapshot,0,0.0

@@ -1,0 +1,7 @@
+approved_date_minus_inspection_date,inspected before base,inspected since base
+0: before inspection,275514,401
+1: same day,453623,3443317
+2: 1-7 days,1153697,5658517
+3: 8-30 days,61558,295946
+4: 31-365 days,12954,129260
+5: over 1 year,486,3779

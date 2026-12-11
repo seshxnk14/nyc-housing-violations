@@ -1,0 +1,6 @@
+population,buildings,apartments,pct_buildings_with_no_record_at_all,pct_buildings_with_no_open_c,pct_of_all_open_bc_captured,pct_of_all_open_c_captured,open_c_per_100_apartments,open_c_last_5y_per_100_apartments
+"active, 1+ apartments",336980,3020451,31.1,75.0,98.9,99.0,19.63,12.01
+"active, 3+ apartments",159222,2714243,6.9,62.6,77.5,85.8,18.92,12.36
+"active, 3+ apartments, excluding NYCHA",157538,2570089,6.2,62.3,77.5,85.7,19.98,13.05
+"active, 6+ apartments",71268,2415795,4.2,46.3,58.6,67.2,16.67,11.82
+"active, 1-2 apartments (for contrast)",177758,306208,52.7,86.1,21.4,13.2,25.89,8.98

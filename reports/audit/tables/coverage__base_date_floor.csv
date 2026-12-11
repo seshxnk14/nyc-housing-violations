@@ -1,0 +1,7 @@
+borough,records,earliest_status_date_on_a_closed_record,closed_records_with_status_date_before_base,records_inspected_before_base,pct_of_records,open_records_inspected_before_base,open_records,pct_of_open_records
+Manhattan,2178570,2012-10-01,0,424729,19.5,123524,455148,27.14
+Bronx,3396106,2012-10-01,0,384325,11.32,76412,673675,11.34
+Brooklyn,4325537,2012-10-01,0,863672,19.97,340072,1238740,27.45
+Queens,1395215,2012-10-01,0,250147,17.93,125829,511353,24.61
+Staten Island,193624,2012-10-01,0,34959,18.06,16520,71803,23.01
+All,11489052,2012-10-01,0,1957832,17.04,682357,2950719,23.13

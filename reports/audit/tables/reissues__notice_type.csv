@@ -1,0 +1,13 @@
+notice_type,class,records,open,open_pct
+(no notice),A,1653,1129,68.3
+(no notice),B,4088,3301,80.7
+(no notice),C,3061,2225,72.7
+(no notice),I,867819,281977,32.5
+Original,A,2384919,580296,24.3
+Original,B,4856358,1170263,24.1
+Original,C,2549564,549374,21.5
+Original,I,1268,749,59.1
+Reissued,A,217484,94033,43.2
+Reissued,B,501393,219984,43.9
+Reissued,C,101325,47328,46.7
+Reissued,I,120,60,50.0

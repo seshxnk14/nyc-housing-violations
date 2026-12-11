@@ -1,0 +1,4 @@
+result,buildings,buildings_pct,apartments,apartments_pct
+building-file tract agrees with neighborhood on its violation records,147563,99.57,2483389,98.44
+building-file tract points to a different neighborhood,18,0.01,426,0.02
+building-file tract unusable,626,0.42,38994,1.55

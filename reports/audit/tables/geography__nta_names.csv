@@ -1,0 +1,4 @@
+result,distinct_names,records,records_pct
+exact 2020 name,202,11470787,99.861
+"cut at 50 characters, one possible 2020 name",2,16000,0.139
+no 2020 match,0,0,0.0

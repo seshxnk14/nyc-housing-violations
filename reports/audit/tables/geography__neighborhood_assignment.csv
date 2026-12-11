@@ -1,0 +1,4 @@
+result,buildings,buildings_pct,apartments,apartments_pct
+1: neighborhood from its own violation records,148207,93.08,2522809,92.95
+2: neighborhood from building-file tract only,10772,6.77,181580,6.69
+3: cannot be placed in a neighborhood,243,0.15,9854,0.36

@@ -1,0 +1,6 @@
+borough,staged_rows,manifest_rows,match,buildings_with_records,min_violationid,max_violationid
+Manhattan,2178570,2178570,True,30369,1125036,19495486
+Bronx,3396106,3396106,True,32755,348285,80421323
+Brooklyn,4325537,4325537,True,101331,929104,80421324
+Queens,1395215,1395215,True,64232,124007,19495435
+Staten Island,193624,193624,True,10059,110971,19495379

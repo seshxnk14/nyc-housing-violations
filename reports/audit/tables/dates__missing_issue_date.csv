@@ -1,0 +1,9 @@
+class,status,records,missing_issue_date,missing_pct
+A,Close,1928598,524,0.03
+A,Open,675458,1129,0.17
+B,Close,3968291,787,0.02
+B,Open,1393548,3301,0.24
+C,Close,2055023,836,0.04
+C,Open,598927,2225,0.37
+I,Close,586421,585842,99.9
+I,Open,282786,281977,99.71

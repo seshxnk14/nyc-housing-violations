@@ -1,0 +1,5 @@
+result,buildings,buildings_pct,apartments,apartments_pct
+"1: valid district, agrees with violation records",147991,92.95,2512618,92.57
+"2: valid district, no violation record to compare",11015,6.92,191434,7.05
+3: community district missing or not a real district,23,0.01,1958,0.07
+"4: valid district, disagrees with violation records",193,0.12,8233,0.3

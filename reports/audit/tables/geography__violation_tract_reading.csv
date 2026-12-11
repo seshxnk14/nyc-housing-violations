@@ -1,0 +1,4 @@
+result,distinct_tract_and_name_pairs,records,records_pct
+1: zero-padded reading is a 2020 tract in the recorded neighborhood,625,2787137,24.264
+2: reading with implied '00' is a 2020 tract in the recorded neighborhood,1611,8699634,75.736
+4: not a 2020 tract under either reading,2,16,0.0

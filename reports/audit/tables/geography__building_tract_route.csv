@@ -1,0 +1,5 @@
+result,buildings,buildings_pct,apartments,apartments_pct
+1: exactly one 2020 neighborhood,156877,98.53,2639644,97.25
+"2: two readings, two neighborhoods",1592,1.0,27058,1.0
+3: not a 2020 tract under either reading,751,0.47,47237,1.74
+4: tract missing,2,0.0,304,0.01

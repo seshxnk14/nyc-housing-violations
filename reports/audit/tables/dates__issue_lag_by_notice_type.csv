@@ -1,0 +1,7 @@
+issue_date_minus_inspection_date,Original,Reissued
+0: before inspection,27267,0
+1: same day,523167,11
+2: 1-7 days,8469422,212
+3: 8-30 days,597629,331
+4: 31-365 days,170237,3629
+5: over 1 year,4387,816139

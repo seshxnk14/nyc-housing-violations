@@ -1,0 +1,7 @@
+scope / status of earlier finding,1: within 30 days,2: 31-180 days,3: 181-365 days,4: over 1 year,all
+apartment recorded / earlier finding closed before the later inspection,1616,67612,96898,431605,597731
+apartment recorded / earlier finding closed on or after the later inspection,226015,255890,66574,83317,631796
+apartment recorded / earlier finding still recorded open at snapshot,68823,95506,40000,71634,275963
+no apartment recorded / earlier finding closed before the later inspection,1511,43820,49497,148690,243518
+no apartment recorded / earlier finding closed on or after the later inspection,110819,88264,21776,25540,246399
+no apartment recorded / earlier finding still recorded open at snapshot,23912,24208,11256,22000,81376
