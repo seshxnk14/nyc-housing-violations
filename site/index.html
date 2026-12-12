@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Which NYC Rental Buildings Need Another Inspection?</title>
-  <link rel="stylesheet" href="styles.css?v=stage2-ui-4">
+  <link rel="stylesheet" href="styles.css?v=stage3-boroughs-1">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -50,6 +50,13 @@
   <p id="error" class="error" role="alert" hidden></p>
 
   <main id="main">
+    <section class="panel borough-panel" aria-labelledby="borough-title">
+      <p class="eyebrow">Citywide comparison</p>
+      <h2 id="borough-title">How do boroughs compare?</h2>
+      <div class="borough-summary"><strong id="borough-measure"></strong><span id="borough-reference"></span></div>
+      <div id="borough-comparison" aria-label="Borough rates, highest first"></div>
+      <p class="hint">Bars start at zero. Select a borough to explore below; select it again to clear. All five boroughs remain visible for comparison.</p>
+    </section>
     <section class="grid">
       <article class="panel" id="map-panel">
         <div class="panel-head">
@@ -160,6 +167,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script type="module" src="app.js?v=stage2-ui-4"></script>
+  <script type="module" src="app.js?v=stage3-boroughs-1"></script>
 </body>
 </html>
+

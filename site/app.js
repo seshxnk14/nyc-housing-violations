@@ -907,6 +907,48 @@ async function drawNotices() {
   $("#notice-next").disabled = state.noticePage >= pages - 1;
 }
 
+
+/** Full-city borough comparison; geography filters never change this reference pool. */
+function renderBoroughComparison() {
+  const host = $("#borough-comparison");
+  if (!host) return;
+  const key = countKey();
+  const rows = state.boroughs.map(b => ({
+    ...b, count: b[key],
+    rate: b.apartments > 0 && Number.isFinite(b[key]) ? 100 * b[key] / b.apartments : null
+  }));
+  const totalUnits = rows.reduce((s,b) => s + b.apartments, 0);
+  const totalCount = rows.reduce((s,b) => s + b.count, 0);
+  const city = totalUnits > 0 ? 100 * totalCount / totalUnits : null;
+  const maximum = Math.max(1, city || 0, ...rows.map(b => b.rate || 0)) * 1.08;
+  rows.sort((a,b) => (b.rate ?? -1) - (a.rate ?? -1));
+  $("#borough-measure").textContent = rateLabel();
+  $("#borough-reference").textContent = city == null ? "City rate unavailable" : `City: ${city.toFixed(2)} per 100 apartments · dashed line`;
+  host.innerHTML = rows.map(b => {
+    const active = String(b.boro) === state.borough;
+    const countShare = totalCount > 0 ? (100*b.count/totalCount).toFixed(1) + "%" : "—";
+    const unitShare = totalUnits > 0 ? (100*b.apartments/totalUnits).toFixed(1) + "%" : "—";
+    return `<button type="button" class="borough-row${active ? " active" : ""}" data-borough="${b.boro}" aria-pressed="${active}">
+      <span class="borough-name">${esc(b.name)}${active ? ' <span class="borough-selected">Selected</span>' : ""}</span>
+      <span class="borough-track" aria-hidden="true"><span class="borough-fill" style="width:${100*(b.rate || 0)/maximum}%"></span>${city == null ? "" : `<span class="borough-city-line" style="left:${100*city/maximum}%"></span>`}</span>
+      <strong class="borough-rate">${b.rate == null ? "—" : b.rate.toFixed(2)}<span class="sr-only"> per 100 apartments</span></strong>
+      <span class="borough-evidence">${fmt(b.count)} records · ${fmt(b.apartments)} apartments</span>
+      <span class="borough-shares">${countShare} of records · ${unitShare} of apartments</span>
+    </button>`;
+  }).join("");
+  host.onclick = e => {
+    const row = e.target.closest("[data-borough]");
+    if (!row) return;
+    state.borough = state.borough === row.dataset.borough ? "" : row.dataset.borough;
+    state.ntaId = null;
+    state.brushed = null;
+    state.plotZoom = null;
+    $("#borough").value = state.borough;
+    refresh();
+    host.querySelector(`[data-borough="${row.dataset.borough}"]`)?.focus({preventScroll:true});
+  };
+}
+
 function refresh() {
   reconcileGeography();
   const indices = indicesInView();
@@ -922,6 +964,7 @@ function refresh() {
   renderChips();
   renderMap();
   renderKpis(indices);
+  renderBoroughComparison();
   renderScatter(indices);
   const plotted = indicesOnScatter(indices).length;
   const peers = indicesPeerEligible(indices).length;
@@ -1251,3 +1294,4 @@ for (const eventName of ["scroll", "resize"]) {
     if (tip) tip.hidden = true;
   }, { passive: true, capture: true });
 }
+
