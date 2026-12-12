@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Which NYC Rental Buildings Need Another Inspection?</title>
-  <link rel="stylesheet" href="styles.css?v=stage4-box-2">
+  <link rel="stylesheet" href="styles.css?v=stage5-1">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -131,14 +131,15 @@
         <button type="button" id="clear-building" class="ghost" hidden>Clear building</button>
       </div>
       <div id="detail-body" hidden>
-        <div class="detail-grid">
-          <div>
-            <h3 id="peer-heading">Compared with peer-eligible buildings in view</h3>
-            <canvas id="context" width="520" height="160" aria-label="Peer distribution with selected building"></canvas>
-            <p id="percentile" class="meta"></p>
-          </div>
-          <div id="detail-metrics" class="detail-metrics"></div>
-        </div>
+        <div id="detail-metrics" class="detail-metrics"></div>
+        <section id="peer-panel" aria-labelledby="peer-heading">
+          <h3 id="peer-heading">How unusual is this building?</h3>
+          <p id="peer-value"></p>
+          <div id="context"></div>
+          <details class="scale-help"><summary>Which buildings are included?</summary>
+            <p id="peer-method"></p>
+          </details>
+        </section>
         <h3>Inspection-date history since 1 Oct 2012</h3>
         <p class="hint">Independent of the Measure selector. Bar height is records documented that day. Pre-2012 dates are omitted because the published file is not a complete history before then.</p>
         <div id="timeline" class="timeline"></div>
@@ -178,7 +179,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script type="module" src="app.js?v=stage4-box-2"></script>
+  <script type="module" src="app.js?v=stage5-1"></script>
 </body>
 </html>
 

@@ -720,133 +720,79 @@ async function loadDetail() {
   $("#detail-meta").textContent =
     `${state.meta.boroughs[b.boro[i]]} · Building ID ${b.id[i]} · ${fmt(b.units[i])} apartments` +
     (b.nycha[i] ? " · NYCHA" : "");
-  const peerOk = b.units[i] >= minPeerApartments();
-  $("#detail-metrics").innerHTML = `
-    <div><strong>${fmt(count)}</strong><span>${esc(countLabel())}</span></div>
-    <div><strong>${rate == null ? "—" : rate.toFixed(1)}</strong><span>${esc(rateLabel())}</span></div>
-    <div><strong>${fmt(b.open_c_5y[i])}</strong><span>Open Class C (5y) · fixed</span></div>
-    <div><strong>${fmt(b.dates_bc_since_base[i])}</strong><span>Dates with B/C since 2012-10-01 · independent of measure</span></div>`;
-  const peerHead = $("#peer-heading");
-  if (peerHead) {
-    peerHead.textContent = peerOk
-      ? `Compared with peer-eligible buildings in view (≥${minPeerApartments()} apartments)`
-      : `Selected building has fewer than ${minPeerApartments()} apartments (outside peer callouts)`;
-  }
-
-  drawContext(i);
   await drawTimeline(i);
   await drawNotices();
 }
 
-function formatPeerMeasure(v) {
-  if (v == null || !Number.isFinite(v)) return "—";
-  return isRate() ? `${Number(v).toFixed(1)} per 100 apartments` : `${fmt(v)} records`;
+// Cache only the current building and measure. Brushing and zooming do not
+// redefine the reference populations, which include eligible zero values.
+let lastComparison = "";
+function peerStats(values, selected) {
+  if (!values.length) return null;
+  values.sort((a,b) => a-b);
+  const n = values.length;
+  const lower = values.filter(v => v < selected).length;
+  const equal = values.filter(v => v === selected).length;
+  const median = (values[Math.floor((n-1)/2)] + values[Math.floor(n/2)]) / 2;
+  return {n, lower, equal, higher:n-lower-equal, median, min:values[0], max:values[n-1]};
 }
 
-function drawAbovePeerCue(ctx, w, h) {
-  const xEdge = w - 10;
-  const yMid = (8 + (h - 24)) / 2;
-  ctx.strokeStyle = "#c2410c";
-  ctx.fillStyle = "#c2410c";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(xEdge - 18, yMid);
-  ctx.lineTo(xEdge, yMid);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(xEdge, yMid);
-  ctx.lineTo(xEdge - 7, yMid - 5);
-  ctx.lineTo(xEdge - 7, yMid + 5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.font = "11px sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText("Above peer range", xEdge, 18);
-  ctx.textAlign = "left";
+function peerNumber(v) {
+  return v.toLocaleString("en-US", {maximumFractionDigits: isRate() ? 2 : 1});
+}
+
+function peerRow(name, values, selected) {
+  const stats = peerStats(values, selected);
+  const title = "<strong>" + esc(name) + "</strong>";
+  if (!stats) return '<div class="peer-row">' + title + '<span>No eligible comparison buildings.</span></div>';
+  const {n,lower,equal,higher,median,min,max} = stats;
+  const groups = [["lower",lower],["equal",equal],["higher",higher]];
+  const bars = groups.map(([label,k]) =>
+    `<span class="peer-${label}" style="width:${100*k/n}%"></span>`).join("");
+  const labels = groups.map(([label,k]) =>
+    `<span><i class="peer-${label}" aria-hidden="true"></i>${fmt(k)} ${label}</span>`).join("");
+  const flag = selected > max ? "Above peer range" : selected < min ? "Below peer range" : "";
+  return `<div class="peer-row">
+    <div>${title}<small>${fmt(n)} ${n===1?"building":"buildings"}${n<5?" · small group":""}</small></div>
+    <div><div class="peer-track" aria-hidden="true">${bars}</div><div class="peer-counts">${labels}</div></div>
+    <div>Median <strong>${peerNumber(median)}</strong><small>Range ${peerNumber(min)}–${peerNumber(max)}</small>
+      ${flag ? `<small class="peer-alert">${flag}</small>` : ""}</div>
+  </div>`;
 }
 
 function drawContext(index) {
-  const canvas = $("#context");
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width, h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-
-  const pool = indicesPeerEligible();
-  const values = pool
-    .map((i) => (isRate() ? buildingRate(i) : buildingCount(i)))
-    .filter((v) => v != null && Number.isFinite(v));
-  const selectedVal = isRate() ? buildingRate(index) : buildingCount(index);
-  const inPeerPool = state.buildings.units[index] >= minPeerApartments();
-
-  if (!values.length) {
-    $("#percentile").textContent = "No peer-eligible buildings in the current geographic view.";
+  const key = index + ":" + state.measure;
+  if (lastComparison === key) return;
+  const b = state.buildings;
+  const floor = minPeerApartments();
+  const selected = measureValue(index);
+  const included = b.units[index] >= floor;
+  const nta = ntaFeature(b.nta[index]);
+  const local = [], borough = [], city = [];
+  if (!Number.isFinite(selected)) {
+    $("#context").textContent = "Selected measure unavailable.";
+    $("#peer-value").textContent = "";
+    lastComparison = "";
     return;
   }
-  if (selectedVal == null) {
-    $("#percentile").textContent = "Selected building measure is unavailable (missing apartment denominator).";
-    return;
+  for (let i=0; i<b.id.length; i++) {
+    if (!(b.units[i] >= floor)) continue;
+    const v = measureValue(i);
+    if (!Number.isFinite(v)) continue;
+    city.push(v);
+    if (b.boro[i] === b.boro[index]) borough.push(v);
+    if (nta && b.nta[i] === b.nta[index]) local.push(v);
   }
-
-  // Actual peer maximum for comparisons (may be 0). Axis domain uses 1 only as a draw fallback.
-  const peerMax = d3.max(values);
-  const axisMax = peerMax > 0 ? peerMax : 1;
-  const bins = d3.bin().domain([0, axisMax]).thresholds(Math.min(30, Math.max(5, values.length)))(values);
-  const x = d3.scaleLinear().domain([0, axisMax]).range([40, w - 10]);
-  const y = d3.scaleLinear().domain([0, d3.max(bins, (bin) => bin.length) || 1]).range([h - 24, 10]);
-  ctx.fillStyle = "#c5d5d8";
-  for (const bin of bins) {
-    const x0 = x(bin.x0), x1 = x(bin.x1);
-    ctx.fillRect(x0, y(bin.length), Math.max(1, x1 - x0 - 1), h - 24 - y(bin.length));
-  }
-
-  const abovePeer = selectedVal > peerMax;
-  if (abovePeer) {
-    drawAbovePeerCue(ctx, w, h);
-  } else {
-    const mx = x(selectedVal);
-    ctx.strokeStyle = "#c2410c";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(mx, 8);
-    ctx.lineTo(mx, h - 24);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = "#3f4f4d";
-  ctx.font = "11px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("0", 40, h - 8);
-  // peerMax 0 uses domain [0, 1]; omit right label so it is not shown as 0
-  if (peerMax > 0) {
-    const maxLabel = isRate() ? Number(peerMax).toFixed(0) : fmt(Math.round(peerMax));
-    ctx.textAlign = "right";
-    ctx.fillText(maxLabel, w - 10, h - 8);
-    ctx.textAlign = "left";
-  }
-
-  const strictlyBelow = values.filter((v) => v < selectedVal).length;
-  const tied = values.filter((v) => v === selectedVal).length;
-  const n = values.length;
-  const unit = formatPeerMeasure(selectedVal);
-  let peerNote;
-  if (abovePeer) {
-    peerNote =
-      `${unit} · above peer range (highest peer ${formatPeerMeasure(peerMax)})` +
-      (!inPeerPool
-        ? ` · building is below the ≥${minPeerApartments()}-apartment peer threshold`
-        : "") +
-      ` · compared with ${fmt(n)} peer-eligible buildings in the current view.`;
-  } else if (!inPeerPool) {
-    peerNote = `${unit} · building is below the ≥${minPeerApartments()}-apartment peer threshold; marker shown against ${fmt(n)} peer-eligible buildings for context only.`;
-  } else if (n < 5) {
-    peerNote = `${unit} · only ${fmt(n)} peer-eligible buildings in view — too few for a stable percentile. ${strictlyBelow} strictly lower; ${tied} tied.`;
-  } else {
-    // Mid-rank percentile avoids overstating ties; report rank counts explicitly.
-    const midRank = strictlyBelow + (tied + 1) / 2;
-    const pct = (100 * midRank) / n;
-    peerNote = `${unit} · mid-rank percentile ${pct.toFixed(1)} among ${fmt(n)} peer-eligible buildings in the current view (${strictlyBelow} lower, ${tied} tied).`;
-  }
-  $("#percentile").textContent = peerNote;
+  $("#peer-value").textContent = measureLabel() + " · This building: " + peerNumber(selected) +
+    " · Comparison: " + floor + "+ apartments. " +
+    (included ? "Equal includes this building." : "This building is below the cutoff and excluded from the groups.");
+  $("#context").innerHTML = (nta ? peerRow(nta.properties.name,local,selected)
+    : '<p>Neighborhood unavailable for this building.</p>') +
+    peerRow(state.meta.boroughs[b.boro[index]],borough,selected) +
+    peerRow("All NYC",city,selected);
+  $("#peer-method").textContent = "Each bar represents all buildings with at least " + floor +
+    " apartments in that area, including those with zero matching records. The cutoff limits the effect of small denominators. Bar lengths show the share below, equal to or above this building’s value before rounding. The median is the middle building value. Zooming and brushing do not change these groups.";
+  lastComparison = key;
 }
 
 async function ensureTimelines() {
@@ -1031,7 +977,7 @@ function refresh() {
   );
 
   if (state.selected != null) {
-    // Geography/measure changes must recompute peer comparisons even when selection stays.
+    // Reference groups follow the selected address, independent of plot filters.
     drawContext(state.selected);
     const b = state.buildings;
     const i = state.selected;
@@ -1040,14 +986,8 @@ function refresh() {
     $("#detail-metrics").innerHTML = `
       <div><strong>${fmt(count)}</strong><span>${esc(countLabel())}</span></div>
       <div><strong>${rate == null ? "—" : rate.toFixed(1)}</strong><span>${esc(rateLabel())}</span></div>
-      <div><strong>${fmt(b.open_c_5y[i])}</strong><span>Open Class C (5y) · fixed</span></div>
-      <div><strong>${fmt(b.dates_bc_since_base[i])}</strong><span>Dates with B/C since 2012-10-01 · independent of measure</span></div>`;
-    const peerHead = $("#peer-heading");
-    if (peerHead) {
-      peerHead.textContent = b.units[i] >= minPeerApartments()
-        ? `Compared with peer-eligible buildings in view (≥${minPeerApartments()} apartments)`
-        : `Selected building has fewer than ${minPeerApartments()} apartments (outside peer callouts)`;
-    }
+      ${countKey() === "open_c" ? "" : `<div><strong>${fmt(b.open_c[i])}</strong><span>Open Class C (any age)</span></div>`}
+      <div><strong>${fmt(b.dates_bc_since_base[i])}</strong><span>B/C finding dates since Oct 2012</span></div>`;
   }
 }
 
