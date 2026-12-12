@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Which NYC Rental Buildings Need Another Inspection?</title>
-  <link rel="stylesheet" href="styles.css?v=stage3-boroughs-1">
+  <link rel="stylesheet" href="styles.css?v=stage4-box-2">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -81,10 +81,14 @@
           </div>
           <div class="kpis" id="kpis"></div>
         </div>
-        <div class="plot-toolbar" role="toolbar" aria-label="Scatterplot zoom">
+        <details class="scale-help"><summary>How to read the axes</summary>
+          Both axes use logarithmic scales: equal distances mean equal multiples. Move right for more records and up for more records per 100 apartments. The dashed line marks the city rate. Buildings with no matching records cannot appear on log axes.</details>
+        <div class="plot-toolbar" role="toolbar" aria-label="Scatterplot controls">
+          <button type="button" id="clear-brush" disabled>Clear brush</button>
           <button type="button" id="zoom-in" class="ghost" title="Zoom in">Zoom in</button>
           <button type="button" id="zoom-out" class="ghost" title="Zoom out">Zoom out</button>
           <button type="button" id="zoom-brush" class="ghost" title="Zoom to brushed points" disabled>Zoom to brush</button>
+          <button type="button" id="box-select" aria-pressed="false" aria-controls="plot" hidden><span aria-hidden="true"></span>Box select</button>
           <button type="button" id="zoom-reset" class="ghost" title="Reset zoom" disabled>Reset zoom</button>
         </div>
         <div id="plot-wrap">
@@ -93,6 +97,13 @@
           <div id="brush-rect" class="brush-rect" hidden></div>
         </div>
         <p id="plot-hint" class="hint">Loading building plot…</p>
+        <div id="brush-summary" role="status" hidden></div>
+        <div class="list-actions"><label>Order buildings by
+          <select id="building-order"><option value="count">Record count · all plotted</option>
+          <option value="rate" selected>Rate · 20+ apartments</option></select></label>
+          <button id="list-prev" type="button">Previous</button>
+          <button id="list-next" type="button">Next</button></div>
+        <p id="table-hint" class="hint" aria-live="polite"></p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -105,7 +116,7 @@
             </thead>
             <tbody id="top-rows"></tbody>
           </table>
-          <p id="table-hint" class="hint">Highest values among peer-eligible buildings in the current view.</p>
+
         </div>
       </article>
     </section>
@@ -167,7 +178,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script type="module" src="app.js?v=stage3-boroughs-1"></script>
+  <script type="module" src="app.js?v=stage4-box-2"></script>
 </body>
 </html>
 

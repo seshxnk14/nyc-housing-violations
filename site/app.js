@@ -23,6 +23,7 @@ const state = {
   color: null,
   // Data-space zoom window for the building scatter; null = show full extent.
   plotZoom: null,
+  boxSelect: false,
 };
 
 async function loadGzipJson(url) {
@@ -180,7 +181,7 @@ function renderChips() {
     const f = ntaFeature();
     chips.push(["nta", `Neighborhood: ${f ? f.properties.name : state.ntaId}`]);
   }
-  if (state.brushed && state.brushed.size) {
+  if (state.brushed) {
     chips.push(["brush", `Brushed: ${fmt(state.brushed.size)}`]);
   }
   if (state.selected != null) {
@@ -446,8 +447,22 @@ function clampPlotZoom(zoom, fullX, fullY) {
   return { x0, x1, y0, y1 };
 }
 
+function dragMode(shift = false) {
+  return state.plotZoom && !state.boxSelect && !shift ? "pan" : "brush";
+}
+
 function updateZoomToolbar() {
   const zoomed = !!state.plotZoom;
+  if (!zoomed) state.boxSelect = false;
+  const box = $("#box-select");
+  box.hidden = !zoomed;
+  box.setAttribute("aria-pressed", String(state.boxSelect));
+  box.title = state.boxSelect ? "Turn off to pan" : "Turn on to draw a selection rectangle";
+  $("#plot").style.cursor = dragMode() === "pan" ? "grab" : "crosshair";
+  const hint = $("#drag-hint");
+  if (hint) hint.textContent = !zoomed ? "Drag across points to select buildings."
+    : state.boxSelect ? "Drag to select. Turn off Box select to pan."
+    : "Drag to pan. Use Box select or Shift-drag to select.";
   const brushed = !!(state.brushed && state.brushed.size);
   const reset = $("#zoom-reset");
   const brushBtn = $("#zoom-brush");
@@ -500,7 +515,8 @@ function zoomPlotToBrush() {
   setPlotZoom(clampPlotZoom(next, fullX, fullY) || next);
 }
 
-function renderScatter(indices) {
+function renderScatter(indices, livePan = false) {
+  $("#plot-tooltip").hidden = true;
   const canvas = $("#plot");
   const wrap = $("#plot-wrap");
   const dpr = window.devicePixelRatio || 1;
@@ -519,7 +535,7 @@ function renderScatter(indices) {
     const count = buildingCount(i);
     const rate = buildingRate(i);
     if (count <= 0 || rate == null || rate <= 0) continue;
-    pts.push({ i, x: Math.max(count, 0.5), y: Math.max(rate, 0.05) });
+    pts.push({ i, x: Math.max(count, 0.5), y: rate });
   }
 
   const left = 52, right = 16, top = 16, bottom = 40;
@@ -528,12 +544,9 @@ function renderScatter(indices) {
   const plotHint = $("#plot-hint");
   if (plotHint) {
     const zeroN = indices.length - pts.length;
-    plotHint.innerHTML =
-      `Points: eligible buildings with ≥1 matching record under the active measure family (${esc(countLabel())}). ` +
-      `X = count, Y = rate per 100 apts (log–log). ` +
-      `<strong>${fmt(pts.length)}</strong> plotted` +
-      (zeroN ? `; <strong>${fmt(zeroN)}</strong> eligible with zero matching records omitted from log axes` : "") +
-      `. <strong>Scroll</strong> zooms · <strong>drag</strong> brushes (pans when zoomed) · <strong>Shift-drag</strong> always brushes · click selects.`;
+    plotHint.innerHTML = `<strong>${fmt(pts.length)}</strong> plotted · ${fmt(zeroN)} with zero records omitted. ` +
+      '<span id="drag-hint"></span>'  +
+      " Click a point to inspect it. Scroll to zoom.";
   }
 
   if (!pts.length) {
@@ -543,14 +556,14 @@ function renderScatter(indices) {
     ctx.fillText("No buildings with matching records in this view.", cssW / 2, cssH / 2);
     canvas._scales = null;
     updateZoomToolbar();
-    renderTopTable(indices);
+    if (!livePan) renderTopTable(indices);
     return;
   }
 
   const maxX = d3.max(pts, (p) => p.x) || 1;
   const maxY = d3.max(pts, (p) => p.y) || 1;
   const fullX = [0.5, maxX * 1.05];
-  const fullY = [0.05, maxY * 1.05];
+  const fullY = [Math.min(0.05, d3.min(pts, p => p.y) / 1.1), maxY * 1.05];
   state.plotZoom = clampPlotZoom(state.plotZoom, fullX, fullY);
   const domainX = state.plotZoom ? [state.plotZoom.x0, state.plotZoom.x1] : fullX;
   const domainY = state.plotZoom ? [state.plotZoom.y0, state.plotZoom.y1] : fullY;
@@ -586,10 +599,21 @@ function renderScatter(indices) {
   ctx.rect(left, top, cssW - right - left, cssH - bottom - top);
   ctx.clip();
 
+  const benchmark = cityReference(pairedRateKey());
+  if (benchmark > 0 && benchmark >= domainY[0] && benchmark <= domainY[1]) {
+    const y = yScale(benchmark);
+    ctx.save();
+    ctx.strokeStyle = "#633675";
+    ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(cssW-right,y); ctx.stroke();
+    ctx.restore();
+  }
+  const visible = [];
   const brushed = state.brushed;
   const r = pts.length > 40000 ? 1.6 : pts.length > 15000 ? 2.0 : 2.4;
   for (const p of pts) {
     if (p.x < domainX[0] || p.x > domainX[1] || p.y < domainY[0] || p.y > domainY[1]) continue;
+    visible.push(p);
     const active = !brushed || brushed.has(p.i);
     ctx.fillStyle = active ? "rgba(15,92,87,0.38)" : "rgba(15,92,87,0.05)";
     if (state.selected === p.i) ctx.fillStyle = "#c2410c";
@@ -599,49 +623,78 @@ function renderScatter(indices) {
   }
   ctx.restore();
 
-  canvas._scales = { xScale, yScale, pts, left, right, top, bottom, cssW, cssH, fullX, fullY };
-  canvas.style.cursor = state.plotZoom ? "grab" : "crosshair";
+  const selected = visible.find(p => p.i === state.selected);
+  if (selected) {
+    ctx.beginPath(); ctx.arc(xScale(selected.x),yScale(selected.y),6,0,Math.PI*2);
+    ctx.fillStyle="#c2410c"; ctx.fill(); ctx.strokeStyle="#14201f"; ctx.stroke();
+  }
+  canvas._scales = { xScale, yScale, pts, visible, left, right, top, bottom, cssW, cssH, fullX, fullY };
   updateZoomToolbar();
-  renderTopTable(indices);
+  if (livePan) canvas.style.cursor = "grabbing";
+  if (!livePan) renderTopTable(indices);
 }
+
+let listPage = 0;
+let lastScope;
+const pageSize = 25;
 
 function renderTopTable(indices) {
   const b = state.buildings;
-  const minUnits = minPeerApartments();
-  const rows = indicesPeerEligible(indices)
-    .filter((i) => buildingCount(i) > 0)
-    .map((i) => ({ i, rate: buildingRate(i), count: buildingCount(i) }))
-    .filter((row) => row.rate != null);
-  if (isRate()) {
-    rows.sort((a, c) => c.rate - a.rate || c.count - a.count);
-  } else {
-    rows.sort((a, c) => c.count - a.count || c.rate - a.rate);
+  const byRate = $("#building-order").value === "rate";
+  const group = state.brushed ? [...state.brushed] : indicesOnScatter(indices);
+  const summary = $("#brush-summary");
+  summary.hidden = !state.brushed;
+  $("#clear-brush").disabled = !state.brushed;
+  if (state.brushed) {
+    const units = group.reduce((sum,i) => sum + b.units[i], 0);
+    const count = group.reduce((sum,i) => sum + buildingCount(i), 0);
+    summary.textContent = !group.length ? "No buildings inside this brush. Drag again or clear the brush." : `${fmt(group.length)} selected · ${fmt(count)} records · ${fmt(units)} apartments · ${units ? (100*count/units).toFixed(2) : "—"} per 100 apartments`;
   }
-  const top = rows.slice(0, 25);
-  const countHead = $("#col-count");
-  const rateHead = $("#col-rate");
-  if (countHead) countHead.textContent = "Count";
-  if (rateHead) rateHead.textContent = "Per 100";
-  const tableHint = $("#table-hint");
-  if (tableHint) {
-    tableHint.textContent = isRate()
-      ? `Highest rates among peer-eligible buildings (≥${minUnits} apartments) with ≥1 matching record in the current view.`
-      : `Highest counts among peer-eligible buildings (≥${minUnits} apartments) with ≥1 matching record in the current view.`;
+  const rows = byRate ? indicesPeerEligible(group) : group;
+  const value = byRate ? buildingRate : buildingCount;
+  rows.sort((a,c) => value(c)-value(a) || b.id[a]-b.id[c]);
+  const scope = [state.measure,state.borough,state.ntaId,byRate].join("/");
+  if (scope !== lastScope) {
+    listPage = 0;
+    $("#plot-panel .table-wrap").scrollTop = 0;
   }
-  $("#top-rows").innerHTML = top.map(({ i, rate, count }) => `
+  lastScope = scope;
+  listPage = Math.max(0, Math.min(listPage, Math.ceil(rows.length/pageSize)-1));
+  const start = listPage * pageSize;
+  $("#list-prev").disabled = !listPage;
+  $("#list-next").disabled = start + pageSize >= rows.length;
+  $("#table-hint").textContent = (rows.length ? `${fmt(start+1)}–${fmt(Math.min(start+pageSize,rows.length))} of ${fmt(rows.length)}` : "No matching buildings") +
+    (state.brushed ? " in selection" : " in area") +
+    (byRate ? ` · ${fmt(group.length-rows.length)} below the ${minPeerApartments()}-apartment cutoff. Choose count to see all.` : " · Highest counts first.");
+  $("#top-rows").innerHTML = rows.slice(start,start+pageSize).map(i => `
     <tr data-i="${i}" class="${state.selected === i ? "active" : ""}">
-      <td>${esc(b.address[i])}<br><small>${esc(state.meta.boroughs[b.boro[i]])} · ID ${b.id[i]}</small></td>
-      <td>${fmt(b.units[i])}</td>
-      <td>${fmt(count)}</td>
-      <td>${rate.toFixed(1)}</td>
-    </tr>`).join("") ||
-    `<tr><td colspan="4">No peer-eligible buildings (≥${minUnits} apartments) with matching records in this view.</td></tr>`;
+      <td><button type="button">${esc(b.address[i])}</button><br><small>${esc(state.meta.boroughs[b.boro[i]])} · ID ${b.id[i]}</small></td>
+      <td>${fmt(b.units[i])}</td><td>${fmt(buildingCount(i))}</td><td>${buildingRate(i).toFixed(1)}</td>
+    </tr>`).join("") || '<tr><td colspan="4">No buildings match this ranking.</td></tr>';
+}
+
+function applyBrush(group) {
+  state.brushed = group;
+  listPage = 0;
+  if (group) {
+    $("#building-order").value = "count";
+    if (state.selected != null && !group.has(state.selected)) {
+      state.selected = null;
+      loadDetail();
+    }
+  }
+  refresh();
+  $("#plot-panel .table-wrap").scrollTop = 0;
 }
 
 function selectBuilding(index, { alignGeography = false } = {}) {
   state.selected = index;
   state.noticePage = 0;
-  if (alignGeography) reconcileGeography({ fromBuilding: true });
+  if (alignGeography) {
+    state.brushed = null;
+    state.plotZoom = null;
+    reconcileGeography({ fromBuilding: true });
+  }
   refresh();
   loadDetail();
 }
@@ -957,9 +1010,9 @@ function refresh() {
   loadDetail();
   }
   // Drop brush members that left the geographic view.
-  if (state.brushed && state.brushed.size) {
+  if (state.brushed) {
     const keep = new Set(indices.filter((i) => state.brushed.has(i)));
-    state.brushed = keep.size ? keep : null;
+    if (keep.size !== state.brushed.size) state.brushed = keep.size ? keep : null;
   }
   renderChips();
   renderMap();
@@ -999,6 +1052,8 @@ function refresh() {
 }
 
 function resetAll() {
+  listPage = 0;
+  $("#building-order").value = "rate";
   state.borough = "";
   state.ntaId = null;
   state.brushed = null;
@@ -1017,6 +1072,11 @@ function bindPlotInteraction() {
   const canvas = $("#plot");
   const brushEl = $("#brush-rect");
   let drag = null;
+  $("#box-select").onclick = () => {
+    if (!state.plotZoom || drag) return;
+    state.boxSelect = !state.boxSelect;
+    updateZoomToolbar();
+  };
 
   function localXY(e) {
     const rect = canvas.getBoundingClientRect();
@@ -1050,7 +1110,7 @@ function bindPlotInteraction() {
   canvas.addEventListener("mousedown", (e) => {
     if (!canvas._scales) return;
     const { x, y } = localXY(e);
-    const mode = e.shiftKey ? "brush" : (state.plotZoom ? "pan" : "brush");
+    const mode = dragMode(e.shiftKey);
     drag = {
       mode,
       x0: x, y0: y, x1: x, y1: y,
@@ -1089,13 +1149,13 @@ function bindPlotInteraction() {
         y1: drag.startZoom.y1 * ratioY,
       }, fullX, fullY) || drag.startZoom;
       // Live pan without full refresh of map/KPIs — redraw scatter only.
-      renderScatter(indicesInView());
+      renderScatter(indicesInView(), true);
     }
   });
 
   window.addEventListener("mouseup", (e) => {
     if (!drag || !canvas._scales) { drag = null; hideBrush(); return; }
-    const { xScale, yScale, pts, fullX, fullY } = canvas._scales;
+    const { xScale, yScale, visible: pts, fullX, fullY } = canvas._scales;
     const { x, y } = localXY(e);
     drag.x1 = x; drag.y1 = y;
     hideBrush();
@@ -1108,9 +1168,16 @@ function bindPlotInteraction() {
         const d = dx * dx + dy * dy;
         if (d < bestD) { bestD = d; best = p; }
       }
-      if (best) selectBuilding(best.i);
+      if (best) {
+        const same = pts.filter(p => p.x === best.x && p.y === best.y);
+        if (same.length > 1) applyBrush(new Set(same.map(p => p.i)));
+        else {
+          if (state.brushed && !state.brushed.has(best.i)) state.brushed = null;
+          selectBuilding(best.i);
+        }
+      }
       drag = null;
-      canvas.style.cursor = state.plotZoom ? "grab" : "crosshair";
+      updateZoomToolbar();
       return;
     }
 
@@ -1122,9 +1189,8 @@ function bindPlotInteraction() {
         const px = xScale(p.x), py = yScale(p.y);
         if (px >= xMin && px <= xMax && py >= yMin && py <= yMax) brushed.add(p.i);
       }
-      state.brushed = brushed.size ? brushed : null;
       drag = null;
-      refresh();
+      applyBrush(brushed);
       return;
     }
 
@@ -1135,14 +1201,14 @@ function bindPlotInteraction() {
       refresh();
     }
     drag = null;
-    canvas.style.cursor = state.plotZoom ? "grab" : "crosshair";
+    updateZoomToolbar();
   });
 
   canvas.addEventListener("mousemove", (e) => {
     if (drag || !canvas._scales) return;
     const tip = $("#plot-tooltip");
     const { x: mx, y: my, rect } = localXY(e);
-    const { xScale, yScale, pts } = canvas._scales;
+    const { xScale, yScale, visible: pts } = canvas._scales;
     let best = null, bestD = 36;
     for (const p of pts) {
       const dx = xScale(p.x) - mx, dy = yScale(p.y) - my;
@@ -1155,6 +1221,8 @@ function bindPlotInteraction() {
     const rate = buildingRate(best.i);
     tip.hidden = false;
     tip.innerHTML = `<strong>${esc(b.address[best.i])}</strong><br>${fmt(count)} records · ${rate == null ? "rate unavailable" : `${rate.toFixed(1)} / 100 apts`}`;
+    const overlaps = pts.filter(p => p.x === best.x && p.y === best.y).length;
+    if (overlaps > 1) tip.innerHTML = `<strong>${fmt(overlaps)} buildings at this point</strong><br>${fmt(count)} records · ${rate.toFixed(1)} per 100<br>Click to list them below`;
     tip.style.left = Math.min(mx + 12, rect.width - 220) + "px";
     tip.style.top = Math.max(0, my - 48) + "px";
   });
@@ -1184,6 +1252,7 @@ async function boot() {
     };
     $("#measure").onchange = () => {
       state.measure = $("#measure").value;
+      $("#building-order").value = isRate() ? "rate" : "count";
       state.brushed = null;
       state.plotZoom = null;
       refresh();
@@ -1195,6 +1264,15 @@ async function boot() {
       state.plotZoom = null;
       refresh();
     };
+    $("#clear-brush").onclick = () => applyBrush(null);
+    function updateList(page) {
+      listPage = page;
+      renderTopTable(indicesInView());
+      $("#plot-panel .table-wrap").scrollTop = 0;
+    }
+    $("#list-prev").onclick = () => updateList(listPage-1);
+    $("#list-next").onclick = () => updateList(listPage+1);
+    $("#building-order").onchange = () => updateList(0);
     $("#reset").onclick = resetAll;
     $("#zoom-in").onclick = () => zoomPlotBy(0.7);
     $("#zoom-out").onclick = () => zoomPlotBy(1.4);
@@ -1229,7 +1307,10 @@ async function boot() {
     };
     $("#top-rows").onclick = (e) => {
       const tr = e.target.closest("tr[data-i]");
-      if (tr) selectBuilding(Number(tr.dataset.i));
+      if (tr) {
+        selectBuilding(Number(tr.dataset.i));
+        $("#top-rows").querySelector("tr.active button")?.focus({preventScroll:true});
+      }
     };
     $("#search").addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;

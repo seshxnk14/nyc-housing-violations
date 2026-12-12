@@ -425,3 +425,18 @@ footer a { color: var(--accent); }
  .borough-evidence,.borough-shares { grid-column:1 / -1; }
 }
 
+
+.scale-help { margin: .6rem 0; font-size:.9rem; }
+.scale-help summary { cursor:pointer; color:var(--accent); font-weight:600; }
+.list-actions { display:flex; flex-wrap:wrap; align-items:end; gap:.5rem; margin-top:.8rem; }
+.list-actions label { margin-right:auto; }
+#brush-summary { padding:.75rem; background:var(--accent-soft); border-left:4px solid var(--accent); }
+#top-rows button { text-align:left; padding:0; background:none; color:var(--accent); border:0; text-decoration:underline; font:inherit; }
+#top-rows tr { cursor:pointer; }
+#top-rows button:focus-visible { outline:2px solid var(--ink); }
+
+#box-select[hidden] { display:none; }
+#box-select { background:white; color:var(--accent); border:1px solid var(--accent); }
+#box-select span { display:inline-block; width:1em; height:.8em; border:2px dashed currentColor; margin-right:.45em; }
+#box-select[aria-pressed="true"] { background:var(--accent); color:white; box-shadow:inset 0 -3px 0 #073b38; }
+#box-select:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
