@@ -700,6 +700,13 @@ function selectBuilding(index, { alignGeography = false } = {}) {
 }
 
 async function loadDetail() {
+  const version = ++historyVersion;
+  period = "";
+  historyRows = [];
+  $("#period-path").innerHTML = $("#history-key").innerHTML = "";
+  for (const id of ["history-summary","history-help","date-detail","notice-period"]) $("#"+id).textContent = "";
+  $("#clear-period").hidden = true;
+  $("#timeline").textContent = "Loading inspection history…";
   if (state.selected == null) {
     $("#detail-body").hidden = true;
     $("#clear-building").hidden = true;
@@ -720,8 +727,11 @@ async function loadDetail() {
   $("#detail-meta").textContent =
     `${state.meta.boroughs[b.boro[i]]} · Building ID ${b.id[i]} · ${fmt(b.units[i])} apartments` +
     (b.nycha[i] ? " · NYCHA" : "");
-  await drawTimeline(i);
-  await drawNotices();
+  $("#notices").textContent = "Loading notices…";
+  $("#notice-page").textContent = "";
+  $("#notice-prev").disabled = $("#notice-next").disabled = true;
+  await drawTimeline(i, version);
+  if (version === historyVersion) await drawNotices();
 }
 
 // Cache only the current building and measure. Brushing and zooming do not
@@ -800,56 +810,152 @@ async function ensureTimelines() {
   state.timelines = await loadGzipJson("data/timelines_top.json.gz");
 }
 
-async function drawTimeline(index) {
+let historyVersion = 0;
+let historyRows = [];
+let period = "";
+const historyClasses = [
+  ["C · Immediately hazardous","#963d16"], ["B · Hazardous","#dda34d"],
+  ["A · Non-hazardous","#236d79"], ["I · Information order","#74648b"]
+];
+const historyStatus = [["Recorded open","#963d16"],["Recorded closed","#236d79"]];
+const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const twoDigits = n => String(n).padStart(2,"0");
+function periodLabel(key) {
+  if (!key) return "All years";
+  const [year,month,day] = key.split("-");
+  return month ? [day,months[Number(month)-1],year].filter(Boolean).join(" ") : year;
+}
+
+function inHistory(day) {
+  return !!day && day >= state.meta.coverage_base_date && day <= state.meta.snapshot_date;
+}
+
+// Both sources use inspection date, inclusive of the snapshot day.
+async function drawTimeline(index, version) {
   const id = state.buildings.id[index];
-  await ensureTimelines();
-  let rows = state.timelines[id] || state.timelines[String(id)];
+  try { await ensureTimelines(); } catch { /* Fall back to the building's shard. */ }
+  if (version !== historyVersion) return;
+  let rows = state.timelines?.[id];
   if (!rows) {
-    // Build a coarse timeline from notices if shard available.
     const notices = await ensureNotices(id);
-    if (notices) {
-      const map = new Map();
-      for (const n of notices) {
-        const day = n[2];
-        if (!day || day < state.meta.coverage_base_date) continue;
-        const key = day + "|" + n[1];
-        const cur = map.get(key) || [day, n[1], 0, 0];
-        cur[2] += 1;
-        cur[3] += n[3];
-        map.set(key, cur);
-      }
-      rows = [...map.values()].sort((a, c) => a[0].localeCompare(c[0]));
+    if (version !== historyVersion) return;
+    if (!notices) {
+      $("#timeline").textContent = "Inspection history unavailable for this building.";
+      return;
     }
+    rows = notices.map(n => [n[2],n[1],1,n[3]]);
   }
-  const host = $("#timeline");
-  if (!rows || !rows.length) {
-    host.innerHTML = `<p class="empty">Timeline not precomputed for this building yet. Open notices below for dated evidence.</p>`;
+  historyRows = rows.filter(r => inHistory(r[0]));
+  if (!historyRows.length) {
+    $("#timeline").textContent = "No findings recorded within the history window.";
     return;
   }
-  const byDay = d3.rollup(rows, (v) => d3.sum(v, (d) => d[2]), (d) => d[0]);
-  const days = [...byDay.keys()].sort();
-  const counts = days.map((d) => byDay.get(d));
-  const peak = d3.max(counts) || 1;
-  const width = Math.max(900, days.length * 3);
-  const x = d3.scaleBand().domain(days).range([40, width - 10]).padding(0.1);
-  const y = d3.scaleLinear().domain([0, peak]).range([150, 16]);
-  let svg = `<svg viewBox="0 0 ${width} 180" role="img" aria-label="Inspection timeline">`;
-  for (let i = 0; i <= 4; i++) {
-    const v = peak * i / 4, yy = y(v);
-    svg += `<line x1="40" x2="${width - 10}" y1="${yy}" y2="${yy}" stroke="#e1e7e2"/><text x="34" y="${yy + 4}" text-anchor="end" font-size="11" fill="#3f4f4d">${Math.round(v)}</text>`;
+  renderHistory();
+}
+
+function summarizeHistory(rows) {
+  const classes = [0,0,0,0], dates = new Set();
+  let total = 0, open = 0;
+  for (const [day,cls,n,o] of rows) {
+    dates.add(day);
+    total += n;
+    open += o;
+    classes["CBAI".indexOf(cls)] += n;
   }
-  days.forEach((day, idx) => {
-    const h = 150 - y(counts[idx]);
-    svg += `<rect tabindex="0" data-day="${day}" x="${x(day)}" y="${y(counts[idx])}" width="${Math.max(1, x.bandwidth())}" height="${h}" fill="#0f5c57"><title>${day}: ${counts[idx]} records</title></rect>`;
+  return {total, dates:dates.size, classes, status:[open,total-open]};
+}
+
+// Include empty calendar intervals; never compress gaps between findings.
+function calendarBins(rows, parent) {
+  const start = state.meta.coverage_base_date, end = state.meta.snapshot_date;
+  const [year,month] = parent.split("-").map(Number);
+  const first = parent ? 1 : Number(start.slice(0,4));
+  const last = month ? new Date(Date.UTC(year,month,0)).getUTCDate()
+    : year ? 12 : Number(end.slice(0,4));
+  const bins = [];
+  for (let i=first;i<=last;i++) {
+    const key = parent ? parent+"-"+twoDigits(i) : String(i);
+    const covered = key >= start.slice(0,key.length) && key <= end.slice(0,key.length);
+    const data = summarizeHistory(rows.filter(r => r[0].startsWith(key)));
+    bins.push({key,covered,label:year && !month ? months[i-1] : i,...data});
+  }
+  return bins;
+}
+
+function choosePeriod(key) {
+  period = key;
+  state.noticePage = 0;
+  if (key) {
+    state.noticeTab = "all";
+    $("#tab-all").setAttribute("aria-selected","true");
+    $("#tab-open-c").setAttribute("aria-selected","false");
+  }
+  renderHistory();
+  drawNotices();
+  $("#period-path [aria-current=true]")?.focus({preventScroll:true});
+}
+
+function renderHistory() {
+  if (!historyRows.length) return;
+  const byClass = $("#history-mode").value === "class";
+  const legend = byClass ? historyClasses : historyStatus;
+  const parts = item => byClass ? item.classes : item.status;
+  const summary = summarizeHistory(historyRows.filter(r => r[0].startsWith(period)));
+  const parent = period.slice(0,7);
+  const bins = calendarBins(historyRows,parent);
+  const path = ["",...[4,7,10].filter(n => n<=period.length).map(n=>period.slice(0,n))];
+  const nav = $("#period-path");
+  nav.innerHTML = path.map(k => `<button type="button" class="ghost" data-key="${k}" aria-current="${k===period}">${periodLabel(k)}</button>`).join("");
+  nav.onclick = e => {
+    const button = e.target.closest("button");
+    if (button && button.dataset.key !== period) choosePeriod(button.dataset.key);
+  };
+  $("#history-summary").textContent = (period.length===10 ? "Selected day: " : "")+periodLabel(period)+" · "+fmt(summary.total)+" records · "+fmt(summary.dates)+" distinct dates with findings";
+  $("#history-key").innerHTML = legend.map(([name,color],i) =>
+    `<span><i style="background:${color}"></i>${name} · <strong>${fmt(parts(summary)[i])}</strong></span>`).join("");
+  const interval = !parent ? "year" : parent.length===4 ? "month" : "day";
+  $("#history-help").textContent = "Select a "+interval+(interval==="day" ? " to filter notices." : " to drill down and filter notices.")+
+    " All classes · "+periodLabel(state.meta.coverage_base_date)+" – "+periodLabel(state.meta.snapshot_date)+". Gaps mean no recorded findings, not necessarily no inspections.";
+  const host = $("#timeline");
+  const width = Math.max(760,host.clientWidth || 0,bins.length*30+70);
+  const step = (width-64)/bins.length;
+  const peak = Math.max(1,...bins.map(b=>b.total));
+  const y = d3.scaleLinear().domain([0,peak]).nice(5).range([218,28]);
+  let svg = `<svg viewBox="0 0 ${width} 256" role="group" aria-label="Records by inspection ${interval}"><text x="8" y="15">Records</text>`;
+  for (const tick of y.ticks(5).filter(Number.isInteger)) {
+    svg += `<path d="M48 ${y(tick)}H${width-12}" stroke="#ccd6d4"/><text x="42" y="${y(tick)+4}" text-anchor="end">${fmt(tick)}</text>`;
+  }
+  const describe = b => [periodLabel(b.key),fmt(b.total)+" records",b.dates+" finding dates",
+    ...legend.map(([label],i)=>label+": "+fmt(parts(b)[i]))].join(" · ");
+  bins.forEach((b,i)=>{
+    const x = 48+i*step;
+    if (!b.covered) {
+      svg += `<rect x="${x}" y="28" width="${step}" height="190" fill="#dce1df"><title>Outside coverage</title></rect>`;
+    }
+    if (b.total) {
+      svg += `<g role="button" tabindex="0" data-period="${b.key}" aria-label="${esc(describe(b))}" aria-pressed="${period===b.key}">`;
+      let base = 0;
+      parts(b).forEach((n,j)=>{
+        if (n) svg += `<rect x="${x+.13*step}" width="${.74*step}" y="${y(base+n)}" height="${y(base)-y(base+n)}" fill="${legend[j][1]}"/>`;
+        base += n;
+      });
+      svg += `<rect class="target" x="${x+1}" y="22" width="${step-2}" height="198" fill="transparent"/></g>`;
+    }
+    svg += `<text x="${x+step/2}" y="239" text-anchor="middle">${b.label}</text>`;
   });
-  svg += `<text x="40" y="172" font-size="11" fill="#3f4f4d">${days[0]}</text>`;
-  svg += `<text x="${width - 10}" y="172" text-anchor="end" font-size="11" fill="#3f4f4d">${days[days.length - 1]}</text>`;
-  svg += "</svg>";
-  host.innerHTML = svg;
-  host.onclick = (e) => {
-    const node = e.target.closest("[data-day]");
-    if (!node) return;
-    $("#date-detail").textContent = `${node.dataset.day} · ${fmt(byDay.get(node.dataset.day))} records documented`;
+  host.innerHTML = svg+"</svg>";
+  if (period.length !== 10) host.scrollLeft = 0;
+  const detail = $("#date-detail");
+  detail.textContent = "";
+  const lookup = e => e.target.closest("[data-period]")?.dataset.period;
+  host.onmouseover = host.onfocusin = e => {
+    const bin = bins.find(b=>b.key===lookup(e));
+    detail.textContent = bin ? describe(bin) : "";
+  };
+  host.onmouseleave = host.onfocusout = () => { detail.textContent = ""; };
+  host.onclick = e => { if (lookup(e)) choosePeriod(lookup(e)); };
+  host.onkeydown = e => {
+    if (lookup(e) && ["Enter"," "].includes(e.key)) { e.preventDefault(); choosePeriod(lookup(e)); }
   };
 }
 
@@ -861,28 +967,33 @@ async function ensureNotices(buildingId) {
       const payload = await loadGzipJson(`data/notices/${String(shard).padStart(4, "0")}.json.gz`);
       state.noticeCache.set(key, payload);
     } catch {
-      state.noticeCache.set(key, null);
+      return null;
     }
   }
   const payload = state.noticeCache.get(key);
   if (!payload) return null;
-  return payload[String(buildingId)] || payload[buildingId] || null;
+  return payload[String(buildingId)] || [];
 }
 
 async function drawNotices() {
   if (state.selected == null) return;
+  const version = historyVersion;
+  $("#notice-period").textContent = period ? "Inspection date: " + periodLabel(period) : "All inspection dates";
+  $("#clear-period").hidden = !period;
+  $("#notices").scrollTop = 0;
   const id = state.buildings.id[state.selected];
   $("#notices").innerHTML = `<p class="empty">Loading notices…</p>`;
   const notices = await ensureNotices(id);
+  if (version !== historyVersion) return;
   if (!notices) {
-    $("#notices").innerHTML = `<p class="empty">Notice shards are not in this build yet. Re-run <code>python3 -m pipeline.export_site --notices</code>, or use the timeline and metrics above.</p>`;
+    $("#notices").innerHTML = `<p class="empty">Notices could not be loaded. Select the tab again to retry.</p>`;
     $("#notice-page").textContent = "";
     $("#notice-prev").disabled = $("#notice-next").disabled = true;
     return;
   }
-  let rows = notices;
+  let rows = period ? notices.filter(n => inHistory(n[2]) && n[2].startsWith(period)) : notices;
   if (state.noticeTab === "open-c") {
-    rows = notices.filter((n) => n[1] === "C" && n[3] === 1);
+    rows = rows.filter((n) => n[1] === "C" && n[3] === 1);
   }
   rows = [...rows].sort((a, c) => String(c[2]).localeCompare(String(a[2])) || c[0] - a[0]);
   const pageSize = 30;
@@ -1279,6 +1390,8 @@ async function boot() {
         $("#detail-panel").scrollIntoView({ behavior: "smooth", block: "start" });
       } else setError("No eligible building matched that search.");
     });
+    $("#history-mode").onchange = renderHistory;
+    $("#clear-period").onclick = () => choosePeriod("");
     $("#tab-open-c").onclick = () => {
       state.noticeTab = "open-c";
       $("#tab-open-c").setAttribute("aria-selected", "true");

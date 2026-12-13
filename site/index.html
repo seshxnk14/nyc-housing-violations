@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Which NYC Rental Buildings Need Another Inspection?</title>
-  <link rel="stylesheet" href="styles.css?v=stage5-1">
+  <link rel="stylesheet" href="styles.css?v=stage6-1">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -140,8 +140,16 @@
             <p id="peer-method"></p>
           </details>
         </section>
-        <h3>Inspection-date history since 1 Oct 2012</h3>
-        <p class="hint">Independent of the Measure selector. Bar height is records documented that day. Pre-2012 dates are omitted because the published file is not a complete history before then.</p>
+        <h3>Findings by inspection date</h3>
+        <div class="history-tools">
+          <div id="period-path" aria-label="Inspection period"></div>
+          <label>Break down by
+            <select id="history-mode"><option value="class">Violation class</option><option value="status">Recorded status</option></select>
+          </label>
+        </div>
+        <p id="history-summary" class="meta"></p>
+        <div id="history-key"></div>
+        <p id="history-help" class="hint"></p>
         <div id="timeline" class="timeline"></div>
         <p id="date-detail" class="meta" aria-live="polite"></p>
       </div>
@@ -158,7 +166,9 @@
           <button type="button" role="tab" id="tab-all" aria-selected="false">All notices</button>
         </div>
       </div>
-      <p class="hint">Evidence filters are independent of the Measure selector (Stage 7 will link them).</p>
+      <div class="history-tools"><strong id="notice-period"></strong>
+        <button type="button" id="clear-period" class="ghost" hidden>Clear date filter ×</button>
+      </div>
       <div id="notices" class="notices">
         <p class="empty">Select a building to load notices for this snapshot.</p>
       </div>
@@ -179,7 +189,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script type="module" src="app.js?v=stage5-1"></script>
+  <script type="module" src="app.js?v=stage6-1"></script>
 </body>
 </html>
 
