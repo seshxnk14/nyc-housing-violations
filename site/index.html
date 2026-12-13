@@ -138,6 +138,7 @@
         <button type="button" id="clear-building" class="ghost" hidden>Clear building</button>
       </div>
       <div id="detail-body" hidden>
+        <p><button type="button" id="save-follow">Add to follow-up shortlist</button> <a href="#follow-panel">View shortlist</a></p>
         <div id="detail-metrics" class="detail-metrics"></div>
         <section id="peer-panel" aria-labelledby="peer-heading">
           <h3 id="peer-heading">How unusual is this building?</h3>
@@ -200,6 +201,11 @@
         <button type="button" id="notice-next" disabled>Next</button>
       </div>
     </section>
+    <section class="panel" id="follow-panel">
+      <h2>Follow-up shortlist</h2>
+      <p>Compare saved buildings using the same measure: recorded-open Class C violations inspected in the last five years. Filters above do not change this comparison.</p>
+      <div id="follow-list"></div><p id="follow-status" class="hint" role="status"></p>
+    </section>
   </main>
 
   <footer>
@@ -211,7 +217,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script type="module" src="app.js?v=stage8-1"></script>
+  <script type="module" src="app.js?v=stage9-1"></script>
 </body>
 </html>
 

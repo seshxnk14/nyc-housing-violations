@@ -532,6 +532,7 @@ async function loadPatterns() {
     patternData = data.families;
   } catch { patternsFailed = true; }
   syncPatternMode();
+  drawFollow();
 }
 
 function syncPatternMode() {
@@ -1199,6 +1200,7 @@ function refresh() {
   }
   renderChips();
   renderPeakCard();
+  drawFollow();
   renderMap();
   renderKpis(indices);
   renderBoroughComparison();
@@ -1411,6 +1413,52 @@ function bindPlotInteraction() {
   canvas.addEventListener("mouseleave", () => { $("#plot-tooltip").hidden = true; });
 }
 
+// The shortlist stores only building IDs, scoped to this snapshot.
+let follow = [], followKey, indexById;
+function initFollow() {
+  indexById = new Map(state.buildings.id.map((id,i)=>[String(id),i]));
+  followKey = "hpd-shortlist:"+state.meta.snapshot_date;
+  try {
+    const saved = JSON.parse(localStorage.getItem(followKey) || "[]");
+    if (Array.isArray(saved)) follow = [...new Set(saved)].filter(id=>indexById.has(id)).slice(0,4);
+  } catch { /* A blocked store still allows comparison during this session. */ }
+  $("#save-follow").onclick = () => {
+    if (state.selected == null || follow.length >= 4) return;
+    const id = String(state.buildings.id[state.selected]);
+    if (!follow.includes(id)) { follow.push(id); persistFollow(); }
+  };
+  $("#follow-list").onclick = e => {
+    const btn = e.target.closest("button[data-id]");
+    if (!btn || !follow.includes(btn.dataset.id)) return;
+    if (btn.dataset.action === "remove") {
+      follow = follow.filter(id=>id!==btn.dataset.id); persistFollow(); return;
+    }
+    state.measure = $("#measure").value = "rate_c_5y";
+    $("#building-order").value = "rate";
+    $("#plot-mode").value = patternData ? "pattern" : "count";
+    selectBuilding(indexById.get(btn.dataset.id),{alignGeography:true});
+    $("#detail-title").scrollIntoView({block:"start"});
+  };
+}
+function persistFollow() {
+  try { localStorage.setItem(followKey,JSON.stringify(follow)); }
+  catch { $("#follow-status").textContent = "Your browser can keep this list only until you reload."; }
+  drawFollow();
+}
+function drawFollow() {
+  if (!indexById) return;
+  const b = state.buildings, saved = follow.includes(String(b.id[state.selected]));
+  const btn = $("#save-follow");
+  btn.disabled = saved || follow.length===4;
+  btn.textContent = saved ? "Already shortlisted" : follow.length===4 ? "Shortlist full (4)" : "Add to follow-up shortlist";
+  $("#follow-list").innerHTML = !follow.length ? "<p>No saved buildings. Select a building and add it from View 3.</p>" :
+    '<div style="overflow-x:auto"><table><thead><tr><th>Building</th><th>Apartments</th><th>Open C (5y)</th><th>Per 100</th><th>Finding dates</th><th>Busiest date</th><th>Share on that date</th><th>Actions</th></tr></thead><tbody>'+
+    follow.map(id=>{
+      const i=indexById.get(id), row=patternData?.open_c_5y?.[id], n=b.open_c_5y[i];
+      return `<tr><th scope="row">${esc(b.address[i])}<br><small>ID ${esc(id)}</small></th><td>${fmt(b.units[i])}</td><td>${fmt(n)}</td><td>${buildingRate(i,"rate_c_5y")?.toFixed(1) ?? "—"}</td><td>${row?fmt(row[1]):n?"Unavailable":"0"}</td><td>${row?periodLabel(row[3])+(row[4]>1?" (earliest tie)":""):"—"}</td><td>${row?peakPct(row):"—"}</td><td><button data-id="${esc(id)}" data-action="review">Review</button> <button data-id="${esc(id)}" data-action="remove">Remove</button></td></tr>`;
+    }).join("")+"</tbody></table></div>";
+}
+
 async function boot() {
   try {
     setStatus("Loading citywide data…");
@@ -1547,6 +1595,7 @@ async function boot() {
     $("#notice-prev").onclick = () => { state.noticePage--; drawNotices(); };
     $("#notice-next").onclick = () => { state.noticePage++; drawNotices(); };
     bindPlotInteraction();
+    initFollow();
     void loadPatterns();
     new ResizeObserver(() => refresh()).observe($("#plot-wrap"));
     refresh();
