@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Which NYC Rental Buildings Need Another Inspection?</title>
-  <link rel="stylesheet" href="styles.css?v=stage6-1">
+  <link rel="stylesheet" href="styles.css?v=stage8-1">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -81,8 +81,15 @@
           </div>
           <div class="kpis" id="kpis"></div>
         </div>
+        <label class="pattern-choice">Compare buildings by
+          <select id="plot-mode"><option value="count">Count versus rate</option><option value="pattern" disabled>Concentration vs. repetition · last 5 years</option></select>
+        </label>
+        <p id="pattern-availability" class="hint" role="status"></p>
+        <div id="pattern-key" hidden><strong>Share on busiest date</strong>
+          <span class="pattern-ramp" aria-hidden="true"></span>0–100% · darker means a larger share. One record on one date is also 100%; compare the counts below.
+        </div>
         <details class="scale-help"><summary>How to read the axes</summary>
-          Both axes use logarithmic scales: equal distances mean equal multiples. Move right for more records and up for more records per 100 apartments. The dashed line marks the city rate. Buildings with no matching records cannot appear on log axes.</details>
+          Both axes use logarithmic scales: equal distances mean equal multiples. Move right for <span id="x-help">more records</span> and up for more records per 100 apartments. The dashed line marks the city rate. Buildings with no matching records cannot appear on log axes.</details>
         <div class="plot-toolbar" role="toolbar" aria-label="Scatterplot controls">
           <button type="button" id="clear-brush" disabled>Clear brush</button>
           <button type="button" id="zoom-in" class="ghost" title="Zoom in">Zoom in</button>
@@ -111,7 +118,7 @@
                 <th>Building</th>
                 <th>Apts</th>
                 <th id="col-count">Count</th>
-                <th id="col-rate">Per 100</th>
+                <th id="col-rate">Per 100</th><th class="pattern-only" hidden>Dates</th><th class="pattern-only" hidden>Peak share</th>
               </tr>
             </thead>
             <tbody id="top-rows"></tbody>
@@ -140,6 +147,7 @@
             <p id="peer-method"></p>
           </details>
         </section>
+        <section id="peak-card" hidden aria-label="Concentration of open records"><h3>Busiest contributing date</h3><p id="peak-text"></p><button id="peak-action" type="button">Inspect peak date</button></section>
         <h3>Findings by inspection date</h3>
         <div class="history-tools">
           <div id="period-path" aria-label="Inspection period"></div>
@@ -159,15 +167,29 @@
       <div class="panel-head">
         <div>
           <p class="eyebrow">04 / Evidence</p>
-          <h2>Original notices</h2>
-        </div>
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" id="tab-open-c" aria-selected="true">Open Class C</button>
-          <button type="button" role="tab" id="tab-all" aria-selected="false">All notices</button>
+          <h2>Violation records</h2>
+          <p class="meta" id="evidence-address"></p>
         </div>
       </div>
-      <div class="history-tools"><strong id="notice-period"></strong>
-        <button type="button" id="clear-period" class="ghost" hidden>Clear date filter ×</button>
+      <div id="evidence-controls" hidden>
+        <div class="evidence-filters">
+          <label>Violation class<select id="ev-class">
+            <option value="">All classes</option><option value="C">Class C</option>
+            <option value="B">Class B</option><option value="BC">B and C</option>
+            <option value="A">Class A</option><option value="I">Class I</option>
+          </select></label>
+          <label>Recorded status<select id="ev-status">
+            <option value="">All statuses</option><option value="1">Open</option><option value="0">Closed</option>
+          </select></label>
+          <label>Inspection period<select id="ev-window">
+            <option value="all">Any age</option><option value="five">Last 5 years</option>
+            <option value="period" id="ev-period" hidden>Timeline selection</option>
+          </select></label>
+          <button type="button" id="ev-match">Match measure</button>
+          <button type="button" class="ghost" id="ev-all">All records</button>
+        </div>
+        <p id="ev-summary" role="status"></p>
+        <button type="button" id="ev-retry" hidden>Retry loading records</button>
       </div>
       <div id="notices" class="notices">
         <p class="empty">Select a building to load notices for this snapshot.</p>
@@ -189,7 +211,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script type="module" src="app.js?v=stage6-1"></script>
+  <script type="module" src="app.js?v=stage8-1"></script>
 </body>
 </html>
 

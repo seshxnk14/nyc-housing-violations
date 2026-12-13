@@ -466,3 +466,19 @@ footer a { color: var(--accent); }
 #date-detail {min-height:1.6em}
 .tabs button[aria-selected=true], #period-path button[aria-current=true] {color:white;background:var(--accent)}
 #timeline svg text {font-size:12px;fill:var(--ink)}
+
+.evidence-filters {display:flex;gap:.7rem;align-items:end;flex-wrap:wrap}
+.evidence-filters label {display:grid;gap:.3rem}
+#ev-summary {border-left:4px solid var(--accent);padding:.6rem .9rem;background:#e7f2ee}
+#ev-summary.warning {border-color:var(--warn);background:#fff1df}
+#ev-retry {margin-bottom:.75rem}
+#evidence-controls [hidden], #evidence-controls[hidden] {display:none}
+#ev-match[aria-pressed=true],#ev-all[aria-pressed=true] {background:var(--accent);color:white}
+#evidence-panel .notice .tag {border:1px solid currentColor}
+
+.pattern-choice {display:inline-grid;gap:.3rem;font-weight:600;margin-bottom:.5rem}
+#pattern-availability:empty {display:none}
+#pattern-key {padding:.45rem 0;font-size:.9rem}
+.pattern-ramp {display:inline-block;width:5rem;height:.8rem;margin:0 .5rem;background:linear-gradient(to right,#abcfe5,#08306b)}
+#peak-card {background:#edf4f2;border-left:4px solid var(--accent);padding:.8rem 1rem;margin:1rem 0}
+#peak-card h3,#peak-card p {margin:0 0 .5rem}

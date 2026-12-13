@@ -16,7 +16,6 @@ const state = {
   ntaId: null,
   brushed: null, // Set of indices
   selected: null, // building index
-  noticeTab: "open-c",
   noticePage: 0,
   noticeCache: new Map(),
   timelines: null,
@@ -515,6 +514,60 @@ function zoomPlotToBrush() {
   setPlotZoom(clampPlotZoom(next, fullX, fullY) || next);
 }
 
+// Sparse, keyed by building ID. Absence means zero only after reconciliation.
+let patternData = null;
+let patternsFailed = false;
+const patternMode = () => $("#plot-mode").value === "pattern" && patternData && countKey() !== "open_c";
+const patternRow = i => patternData?.[countKey()]?.[state.buildings.id[i]];
+function peakPct(row) { return (100*row[2]/row[0]).toFixed(1)+"%"; }
+
+async function loadPatterns() {
+  try {
+    const data = await loadGzipJson("data/patterns_5y.json.gz");
+    if (data.version !== 1 || data.snapshot !== state.meta.snapshot_date) throw Error("Snapshot mismatch");
+    for (const key of ["open_c_5y","open_bc_5y"]) {
+      const family = data.families?.[key], b = state.buildings;
+      if (!family || !b.id.every((id,i) => (family[id]?.[0] ?? 0) === b[key][i])) throw Error("Counts differ");
+    }
+    patternData = data.families;
+  } catch { patternsFailed = true; }
+  syncPatternMode();
+}
+
+function syncPatternMode() {
+  const select = $("#plot-mode");
+  const anyAge = countKey() === "open_c";
+  select.options[1].disabled = !patternData || anyAge;
+  if (select.options[1].disabled) select.value = "count";
+  $("#pattern-availability").textContent = patternsFailed ? "Five-year concentration data unavailable for this snapshot." :
+    anyAge ? "Choose a five-year measure to compare concentration." : !patternData ? "Loading five-year patterns…" : "";
+  $("#pattern-key").hidden = !patternMode();
+  $("#x-help").textContent = patternMode() ? "more distinct finding dates" : "more records";
+  document.querySelectorAll(".pattern-only").forEach(el => el.hidden = !patternMode());
+}
+
+function renderPeakCard() {
+  const i = state.selected;
+  const row = i != null && patternMode() && patternRow(i);
+  $("#peak-card").hidden = !row;
+  if (!row) return;
+  $("#peak-text").textContent = fmt(row[0])+" matching open records across "+fmt(row[1])+
+    " distinct finding dates. "+fmt(row[2])+" ("+peakPct(row)+") on "+periodLabel(row[3])+
+    (row[4]>1 ? "; earliest of "+fmt(row[4])+" dates tied for the peak." : ".");
+}
+
+function inspectPeak() {
+  const row = patternRow(state.selected);
+  if (!row || !historyRows.length) return;
+  period = row[3];
+  setEvidenceFilters("period");
+  $("#ev-class").value = countKey()==="open_bc_5y" ? "BC" : "C";
+  $("#ev-status").value = "1";
+  renderHistory();
+  drawNotices();
+  $("#evidence-panel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
 function renderScatter(indices, livePan = false) {
   $("#plot-tooltip").hidden = true;
   const canvas = $("#plot");
@@ -530,21 +583,23 @@ function renderScatter(indices, livePan = false) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
 
+  const family = patternMode() ? patternData[countKey()] : null;
   const pts = [];
   for (const i of indices) {
     const count = buildingCount(i);
     const rate = buildingRate(i);
     if (count <= 0 || rate == null || rate <= 0) continue;
-    pts.push({ i, x: Math.max(count, 0.5), y: rate });
+    const pattern = family?.[state.buildings.id[i]];
+    pts.push({ i, x: pattern ? pattern[1] : count, y: rate, share: pattern ? pattern[2]/pattern[0] : null });
   }
 
   const left = 52, right = 16, top = 16, bottom = 40;
   const plotTitle = $("#plot-title");
-  if (plotTitle) plotTitle.textContent = "Count versus rate";
+  if (plotTitle) plotTitle.textContent = patternMode() ? "Concentration vs. repetition" : "Count versus rate";
   const plotHint = $("#plot-hint");
   if (plotHint) {
     const zeroN = indices.length - pts.length;
-    plotHint.innerHTML = `<strong>${fmt(pts.length)}</strong> plotted · ${fmt(zeroN)} with zero records omitted. ` +
+    plotHint.innerHTML = (patternMode() ? "Each date contributed at least one matching record still open in the snapshot. " : "") + `<strong>${fmt(pts.length)}</strong> plotted · ${fmt(zeroN)} with zero records omitted. ` +
       '<span id="drag-hint"></span>'  +
       " Click a point to inspect it. Scroll to zoom.";
   }
@@ -586,7 +641,7 @@ function renderScatter(indices, livePan = false) {
     ctx.fillText(formatLogTick(t), left - 6, y + 3);
   }
   ctx.textAlign = "center";
-  ctx.fillText(`${countLabel()} →`, (left + cssW - right) / 2, cssH - 4);
+  ctx.fillText(patternMode() ? "Distinct dates contributing open records (5y) →" : `${countLabel()} →`, (left + cssW - right) / 2, cssH - 4);
   ctx.save();
   ctx.translate(14, (top + cssH - bottom) / 2);
   ctx.rotate(-Math.PI / 2);
@@ -616,6 +671,7 @@ function renderScatter(indices, livePan = false) {
     visible.push(p);
     const active = !brushed || brushed.has(p.i);
     ctx.fillStyle = active ? "rgba(15,92,87,0.38)" : "rgba(15,92,87,0.05)";
+    if (p.share !== null && active) ctx.fillStyle = d3.interpolateBlues(0.32 + .68*p.share);
     if (state.selected === p.i) ctx.fillStyle = "#c2410c";
     ctx.beginPath();
     ctx.arc(xScale(p.x), yScale(p.y), state.selected === p.i ? 5 : r, 0, Math.PI * 2);
@@ -669,8 +725,8 @@ function renderTopTable(indices) {
   $("#top-rows").innerHTML = rows.slice(start,start+pageSize).map(i => `
     <tr data-i="${i}" class="${state.selected === i ? "active" : ""}">
       <td><button type="button">${esc(b.address[i])}</button><br><small>${esc(state.meta.boroughs[b.boro[i]])} · ID ${b.id[i]}</small></td>
-      <td>${fmt(b.units[i])}</td><td>${fmt(buildingCount(i))}</td><td>${buildingRate(i).toFixed(1)}</td>
-    </tr>`).join("") || '<tr><td colspan="4">No buildings match this ranking.</td></tr>';
+      <td>${fmt(b.units[i])}</td><td>${fmt(buildingCount(i))}</td><td>${buildingRate(i).toFixed(1)}</td>${patternMode() ? `<td>${fmt(patternRow(i)[1])}</td><td>${peakPct(patternRow(i))}</td>` : ""}
+    </tr>`).join("") || `<tr><td colspan="${patternMode()?6:4}">No buildings match this ranking.</td></tr>`;
 }
 
 function applyBrush(group) {
@@ -701,11 +757,16 @@ function selectBuilding(index, { alignGeography = false } = {}) {
 
 async function loadDetail() {
   const version = ++historyVersion;
+  $("#evidence-controls").hidden = state.selected == null;
+  $("#evidence-address").textContent = state.selected == null ? "" : state.buildings.address[state.selected]+" · ID "+state.buildings.id[state.selected];
+  $("#ev-summary").textContent = "";
+  $("#ev-retry").hidden = true;
   period = "";
   historyRows = [];
+  $("#peak-action").disabled = true;
   $("#period-path").innerHTML = $("#history-key").innerHTML = "";
-  for (const id of ["history-summary","history-help","date-detail","notice-period"]) $("#"+id).textContent = "";
-  $("#clear-period").hidden = true;
+  for (const id of ["history-summary","history-help","date-detail"]) $("#"+id).textContent = "";
+  setEvidenceFilters("measure");
   $("#timeline").textContent = "Loading inspection history…";
   if (state.selected == null) {
     $("#detail-body").hidden = true;
@@ -846,6 +907,7 @@ async function drawTimeline(index, version) {
     rows = notices.map(n => [n[2],n[1],1,n[3]]);
   }
   historyRows = rows.filter(r => inHistory(r[0]));
+  $("#peak-action").disabled = !historyRows.length;
   if (!historyRows.length) {
     $("#timeline").textContent = "No findings recorded within the history window.";
     return;
@@ -885,11 +947,7 @@ function calendarBins(rows, parent) {
 function choosePeriod(key) {
   period = key;
   state.noticePage = 0;
-  if (key) {
-    state.noticeTab = "all";
-    $("#tab-all").setAttribute("aria-selected","true");
-    $("#tab-open-c").setAttribute("aria-selected","false");
-  }
+  setEvidenceFilters(key ? "period" : "all");
   renderHistory();
   drawNotices();
   $("#period-path [aria-current=true]")?.focus({preventScroll:true});
@@ -910,7 +968,7 @@ function renderHistory() {
     const button = e.target.closest("button");
     if (button && button.dataset.key !== period) choosePeriod(button.dataset.key);
   };
-  $("#history-summary").textContent = (period.length===10 ? "Selected day: " : "")+periodLabel(period)+" · "+fmt(summary.total)+" records · "+fmt(summary.dates)+" distinct dates with findings";
+  $("#history-summary").textContent = (period.length===10 ? "Selected day: " : "")+periodLabel(period)+" · "+fmt(summary.total)+(summary.total===1?" record":" records")+(period.length===10?"":" · "+fmt(summary.dates)+(summary.dates===1?" date with findings":" distinct dates with findings"));
   $("#history-key").innerHTML = legend.map(([name,color],i) =>
     `<span><i style="background:${color}"></i>${name} · <strong>${fmt(parts(summary)[i])}</strong></span>`).join("");
   const interval = !parent ? "year" : parent.length===4 ? "month" : "day";
@@ -927,10 +985,14 @@ function renderHistory() {
   }
   const describe = b => [periodLabel(b.key),fmt(b.total)+" records",b.dates+" finding dates",
     ...legend.map(([label],i)=>label+": "+fmt(parts(b)[i]))].join(" · ");
+  const peakRow = patternMode() && patternRow(state.selected);
   bins.forEach((b,i)=>{
     const x = 48+i*step;
     if (!b.covered) {
       svg += `<rect x="${x}" y="28" width="${step}" height="190" fill="#dce1df"><title>Outside coverage</title></rect>`;
+    }
+    if (peakRow && peakRow[3].startsWith(b.key) && b.total) {
+      svg += `<text x="${x+step/2}" y="16" text-anchor="middle">★<title>Busiest contributing date · ${peakRow[3]}</title></text>`;
     }
     if (b.total) {
       svg += `<g role="button" tabindex="0" data-period="${b.key}" aria-label="${esc(describe(b))}" aria-pressed="${period===b.key}">`;
@@ -975,44 +1037,107 @@ async function ensureNotices(buildingId) {
   return payload[String(buildingId)] || [];
 }
 
+let evidenceRequest = 0;
+let evidenceMeasure = "";
+function measureFilters() {
+  return {cls:countKey()==="open_bc_5y" ? "BC" : "C", status:"1",
+    window:countKey()==="open_c" ? "all" : "five"};
+}
+function setEvidenceFilters(mode) {
+  evidenceMeasure = state.measure;
+  const f = mode === "measure" ? measureFilters() :
+    {cls:"", status:"", window:mode === "period" ? "period" : "all"};
+  $("#ev-period").hidden = !period;
+  $("#ev-period").textContent = period ? periodLabel(period) : "Timeline selection";
+  $("#ev-class").value = f.cls;
+  $("#ev-status").value = f.status;
+  $("#ev-window").value = f.window;
+  state.noticePage = 0;
+}
+function evidencePreset(mode) {
+  if (period) {
+    period = "";
+    renderHistory();
+  }
+  setEvidenceFilters(mode);
+  drawNotices();
+}
+
+// Inspection date, not issuance or current status date. Keep older records
+// eligible for any-age totals even before the timeline coverage start.
+function filterEvidence(notices, f, selectedPeriod, snapshot) {
+  const cutoff = String(Number(snapshot.slice(0,4))-5) + snapshot.slice(4);
+  return notices.filter(n => {
+    if (f.cls && !(f.cls==="BC" ? n[1]==="B" || n[1]==="C" : n[1]===f.cls)) return false;
+    if (f.status!=="" && String(n[3])!==f.status) return false;
+    if (f.window==="period") return inHistory(n[2]) && n[2].startsWith(selectedPeriod);
+    if (f.window==="five") return n[2]>cutoff && n[2]<=snapshot;
+    return true;
+  });
+}
+
 async function drawNotices() {
   if (state.selected == null) return;
-  const version = historyVersion;
-  $("#notice-period").textContent = period ? "Inspection date: " + periodLabel(period) : "All inspection dates";
-  $("#clear-period").hidden = !period;
+  const request = ++evidenceRequest, version = historyVersion;
+  const index = state.selected;
+  const id = state.buildings.id[index];
+  const f = {cls:$("#ev-class").value,status:$("#ev-status").value,window:$("#ev-window").value};
+  const target = measureFilters();
+  const matches = f.cls===target.cls && f.status===target.status && f.window===target.window;
+  const all = !f.cls && !f.status && f.window==="all";
+  $("#ev-match").setAttribute("aria-pressed",String(matches));
+  $("#ev-all").setAttribute("aria-pressed",String(all));
+  const summary = $("#ev-summary");
+  summary.classList.remove("warning");
+  summary.textContent = "Loading records…";
+  $("#ev-retry").hidden = true;
+  $("#notice-page").textContent = "";
+  $("#notice-prev").disabled = $("#notice-next").disabled = true;
   $("#notices").scrollTop = 0;
-  const id = state.buildings.id[state.selected];
-  $("#notices").innerHTML = `<p class="empty">Loading notices…</p>`;
+  $("#notices").innerHTML = "";
   const notices = await ensureNotices(id);
-  if (version !== historyVersion) return;
+  if (version !== historyVersion || request !== evidenceRequest) return;
   if (!notices) {
-    $("#notices").innerHTML = `<p class="empty">Notices could not be loaded. Select the tab again to retry.</p>`;
-    $("#notice-page").textContent = "";
-    $("#notice-prev").disabled = $("#notice-next").disabled = true;
+    summary.textContent = "Records could not be loaded. The matching count is unknown.";
+    summary.classList.add("warning");
+    $("#ev-retry").hidden = false;
     return;
   }
-  let rows = period ? notices.filter(n => inHistory(n[2]) && n[2].startsWith(period)) : notices;
-  if (state.noticeTab === "open-c") {
-    rows = rows.filter((n) => n[1] === "C" && n[3] === 1);
-  }
+  const snapshot = state.meta.snapshot_date;
+  let rows = filterEvidence(notices,f,period,snapshot);
+  const label = f.window==="period" ? periodLabel(period) : f.window==="five"
+    ? "Five years through "+periodLabel(snapshot) : "Any age";
+  const peakRow = patternMode() && patternRow(index);
+  const matchesPeak = peakRow && f.window==="period" && period===peakRow[3] && f.cls===target.cls && f.status===target.status;
+  const expected = matches ? buildingCount(index) : matchesPeak ? peakRow[2] :
+    f.window==="period" && !f.status && !f.cls ?
+      summarizeHistory(historyRows.filter(r=>r[0].startsWith(period))).total : null;
+  const mismatch = expected != null && expected !== rows.length;
+  summary.classList.toggle("warning",mismatch);
+  const recordLabel = fmt(rows.length) + (rows.length === 1 ? " record" : " records");
+  summary.textContent = recordLabel+" · "+label+
+    (mismatch ? " · Expected "+fmt(expected)+" from the dashboard. Check data coverage." :
+      matches ? " · Matches the selected building measure" : matchesPeak ? " · Matches the busiest-date count" :
+      f.window==="period" ? " · Linked to inspection history" : all ? " · Full building record" : " · Custom filters");
   rows = [...rows].sort((a, c) => String(c[2]).localeCompare(String(a[2])) || c[0] - a[0]);
   const pageSize = 30;
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
-  state.noticePage = Math.min(state.noticePage, pages - 1);
+  state.noticePage = Math.max(0, Math.min(state.noticePage, pages - 1));
   const slice = rows.slice(state.noticePage * pageSize, state.noticePage * pageSize + pageSize);
   $("#notices").innerHTML = slice.map((n) => `
     <article class="notice">
       <div class="notice-head">
-        <strong>${esc(n[2] || "Date unavailable")}</strong>
+        <strong>Inspected ${esc(n[2] || "Date unavailable")}</strong>
         <span class="tag">Class ${esc(n[1])}</span>
         <span class="tag ${n[3] ? "open" : ""}">${n[3] ? "Recorded open" : "Recorded closed"}</span>
         <span>Violation ${esc(n[0])}</span>
       </div>
+      <span class="tag">${esc(n[6] || "Notice type unavailable")}</span>
       <p>${esc(n[11])}</p>
-      <div class="sub">${esc(n[4])} · Status date ${esc(n[5] || "Unavailable")} · ${esc(n[6] || "Notice type unavailable")}<br>
+      <div class="sub">${esc(n[4])} · Status date ${esc(n[5] || "Unavailable")}<br>
       Apartment: ${esc(n[8] || "Not specified")} · Order ${esc(n[7] || "—")} · Issued ${esc(n[10] || "Unavailable")}</div>
-    </article>`).join("") || `<p class="empty">No notices in this tab.</p>`;
-  $("#notice-page").textContent = `${fmt(rows.length)} notices · Page ${rows.length ? state.noticePage + 1 : 0} / ${pages}`;
+    </article>`).join("") || `<p class="empty">No records match these filters.</p>`;
+  $("#notice-page").textContent = recordLabel + (rows.length ? ` · Page ${state.noticePage + 1} / ${pages}` : "");
   $("#notice-prev").disabled = state.noticePage === 0;
   $("#notice-next").disabled = state.noticePage >= pages - 1;
 }
@@ -1060,6 +1185,7 @@ function renderBoroughComparison() {
 }
 
 function refresh() {
+  syncPatternMode();
   reconcileGeography();
   const indices = indicesInView();
   if (state.selected != null && !indices.includes(state.selected)) {
@@ -1072,6 +1198,7 @@ function refresh() {
     if (keep.size !== state.brushed.size) state.brushed = keep.size ? keep : null;
   }
   renderChips();
+  renderPeakCard();
   renderMap();
   renderKpis(indices);
   renderBoroughComparison();
@@ -1088,6 +1215,7 @@ function refresh() {
   );
 
   if (state.selected != null) {
+    if (evidenceMeasure !== state.measure) evidencePreset("measure");
     // Reference groups follow the selected address, independent of plot filters.
     drawContext(state.selected);
     const b = state.buildings;
@@ -1103,6 +1231,7 @@ function refresh() {
 }
 
 function resetAll() {
+  $("#plot-mode").value = "count";
   listPage = 0;
   $("#building-order").value = "rate";
   state.borough = "";
@@ -1272,8 +1401,10 @@ function bindPlotInteraction() {
     const rate = buildingRate(best.i);
     tip.hidden = false;
     tip.innerHTML = `<strong>${esc(b.address[best.i])}</strong><br>${fmt(count)} records · ${rate == null ? "rate unavailable" : `${rate.toFixed(1)} / 100 apts`}`;
+    const pr = patternMode() ? patternRow(best.i) : null;
+    if (pr) tip.innerHTML += `<br>${fmt(b.units[best.i])} apartments · ${pr[1]} finding dates<br>${peakPct(pr)} on busiest date`;
     const overlaps = pts.filter(p => p.x === best.x && p.y === best.y).length;
-    if (overlaps > 1) tip.innerHTML = `<strong>${fmt(overlaps)} buildings at this point</strong><br>${fmt(count)} records · ${rate.toFixed(1)} per 100<br>Click to list them below`;
+    if (overlaps > 1) tip.innerHTML = `<strong>${fmt(overlaps)} buildings at this point</strong><br>${pr ? pr[1]+" finding dates" : fmt(count)+" records"} · ${rate.toFixed(1)} per 100<br>Click to compare them below`;
     tip.style.left = Math.min(mx + 12, rect.width - 220) + "px";
     tip.style.top = Math.max(0, my - 48) + "px";
   });
@@ -1301,12 +1432,20 @@ async function boot() {
       $("#defs").hidden = !open;
       $("#defs-btn").setAttribute("aria-expanded", String(open));
     };
+    $("#peak-action").onclick = inspectPeak;
+    $("#plot-mode").onchange = () => {
+      state.brushed = state.plotZoom = null;
+      listPage = 0;
+      refresh();
+      renderHistory();
+    };
     $("#measure").onchange = () => {
       state.measure = $("#measure").value;
       $("#building-order").value = isRate() ? "rate" : "count";
       state.brushed = null;
       state.plotZoom = null;
       refresh();
+      renderHistory();
     };
     $("#borough").onchange = () => {
       state.borough = $("#borough").value;
@@ -1391,24 +1530,24 @@ async function boot() {
       } else setError("No eligible building matched that search.");
     });
     $("#history-mode").onchange = renderHistory;
-    $("#clear-period").onclick = () => choosePeriod("");
-    $("#tab-open-c").onclick = () => {
-      state.noticeTab = "open-c";
-      $("#tab-open-c").setAttribute("aria-selected", "true");
-      $("#tab-all").setAttribute("aria-selected", "false");
-      state.noticePage = 0;
-      drawNotices();
-    };
-    $("#tab-all").onclick = () => {
-      state.noticeTab = "all";
-      $("#tab-all").setAttribute("aria-selected", "true");
-      $("#tab-open-c").setAttribute("aria-selected", "false");
-      state.noticePage = 0;
-      drawNotices();
-    };
+    $("#ev-match").onclick = () => evidencePreset("measure");
+    $("#ev-all").onclick = () => evidencePreset("all");
+    $("#ev-retry").onclick = drawNotices;
+    for (const control of ["#ev-class","#ev-status","#ev-window"]) {
+      $(control).onchange = () => {
+        if (period && $("#ev-window").value !== "period") {
+          period = "";
+          $("#ev-period").hidden = true;
+          renderHistory();
+        }
+        state.noticePage = 0;
+        drawNotices();
+      };
+    }
     $("#notice-prev").onclick = () => { state.noticePage--; drawNotices(); };
     $("#notice-next").onclick = () => { state.noticePage++; drawNotices(); };
     bindPlotInteraction();
+    void loadPatterns();
     new ResizeObserver(() => refresh()).observe($("#plot-wrap"));
     refresh();
     setError("");
