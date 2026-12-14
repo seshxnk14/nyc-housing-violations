@@ -102,7 +102,8 @@ function indicesInView() {
   const b = state.buildings;
   const out = [];
   for (let i = 0; i < b.id.length; i++) {
-    if (state.borough && String(b.boro[i]) !== state.borough) continue;
+    // A selected polygon defines its own cohort, including cross-borough assignments.
+    if (!state.ntaId && state.borough && String(b.boro[i]) !== state.borough) continue;
     if (state.ntaId && b.nta[i] !== state.ntaId) continue;
     out.push(i);
   }

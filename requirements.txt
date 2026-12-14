@@ -1,2 +1,2 @@
-# The preparation pipeline uses only the Python standard library (3.10+) and
-# the SQLite library bundled with Python. No third-party packages are required.
+# Local data export and exploratory charts; not needed to serve the static dashboard.
+matplotlib>=3.6,<4
