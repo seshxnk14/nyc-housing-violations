@@ -550,7 +550,7 @@ function syncPatternMode() {
 
 function renderPeakCard() {
   const i = state.selected;
-  const row = i != null && patternMode() && patternRow(i);
+  const row = i != null && patternRow(i);
   $("#peak-card").hidden = !row;
   if (!row) return;
   $("#peak-text").textContent = fmt(row[0])+" matching open records across "+fmt(row[1])+
