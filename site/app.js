@@ -533,6 +533,7 @@ async function loadPatterns() {
     patternData = data.families;
   } catch { patternsFailed = true; }
   syncPatternMode();
+  renderPeakCard();
   drawFollow();
 }
 
