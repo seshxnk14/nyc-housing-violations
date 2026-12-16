@@ -404,7 +404,8 @@ footer a { color: var(--accent); }
 
 /* Borough comparisons: equal baselines and a shared city reference. */
 .borough-panel { margin-bottom: 1rem; }
-.borough-summary { display:flex; flex-wrap:wrap; gap:.5rem 2rem; margin:1rem 0; }
+.borough-summary { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 2rem; margin:1rem 0; }
+#borough-reference { font-weight:700; color:var(--accent); background:var(--accent-soft); padding:.15rem .55rem; border-radius:4px; }
 .borough-row { display:grid; grid-template-columns: minmax(9rem,1fr) minmax(7rem,2fr) 5rem; gap:.4rem 1rem; width:100%; text-align:left; padding:.8rem; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; color:var(--ink); font:inherit; }
 .borough-row:hover { background:var(--accent-soft); }
 .borough-row.active { background:#f6e7dc; box-shadow:inset 4px 0 var(--select); }
