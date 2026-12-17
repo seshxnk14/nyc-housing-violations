@@ -972,8 +972,10 @@ function renderHistory() {
     if (button && button.dataset.key !== period) choosePeriod(button.dataset.key);
   };
   $("#history-summary").textContent = (period.length===10 ? "Selected day: " : "")+periodLabel(period)+" · "+fmt(summary.total)+(summary.total===1?" record":" records")+(period.length===10?"":" · "+fmt(summary.dates)+(summary.dates===1?" date with findings":" distinct dates with findings"));
+  const peakRow = patternRow(state.selected);
   $("#history-key").innerHTML = legend.map(([name,color],i) =>
-    `<span><i style="background:${color}"></i>${name} · <strong>${fmt(parts(summary)[i])}</strong></span>`).join("");
+    `<span><i style="background:${color}"></i>${name} · <strong>${fmt(parts(summary)[i])}</strong></span>`).join("") +
+    (peakRow ? `<span>★ Busiest contributing date</span>` : "");
   const interval = !parent ? "year" : parent.length===4 ? "month" : "day";
   $("#history-help").textContent = "Select a "+interval+(interval==="day" ? " to filter notices." : " to drill down and filter notices.")+
     " All classes · "+periodLabel(state.meta.coverage_base_date)+" – "+periodLabel(state.meta.snapshot_date)+". Gaps mean no recorded findings, not necessarily no inspections.";
@@ -988,7 +990,6 @@ function renderHistory() {
   }
   const describe = b => [periodLabel(b.key),fmt(b.total)+" records",b.dates+" finding dates",
     ...legend.map(([label],i)=>label+": "+fmt(parts(b)[i]))].join(" · ");
-  const peakRow = patternMode() && patternRow(state.selected);
   bins.forEach((b,i)=>{
     const x = 48+i*step;
     if (!b.covered) {
@@ -1552,9 +1553,9 @@ async function boot() {
         $("#top-rows").querySelector("tr.active button")?.focus({preventScroll:true});
       }
     };
-    $("#search").addEventListener("keydown", (e) => {
-      if (e.key !== "Enter") return;
-      const q = $("#search").value.trim().toLowerCase();
+    function runSearch() {
+      const raw = $("#search").value.trim();
+      const q = (raw.includes(" — ") ? raw.split(" — ")[0].trim() : raw).toLowerCase();
       if (!q) return;
       setError("");
       const b = state.buildings;
@@ -1578,6 +1579,19 @@ async function boot() {
         selectBuilding(hit, { alignGeography: true });
         $("#detail-panel").scrollIntoView({ behavior: "smooth", block: "start" });
       } else setError("No eligible building matched that search.");
+    }
+    $("#search").addEventListener("keydown", (e) => { if (e.key === "Enter") runSearch(); });
+    $("#search-btn").addEventListener("click", runSearch);
+    $("#search").addEventListener("input", () => {
+      const q = $("#search").value.trim().toLowerCase();
+      const list = $("#search-list");
+      if (q.length < 2 || !state.buildings) { list.innerHTML = ""; return; }
+      const b = state.buildings, hits = [];
+      for (let i = 0; i < b.id.length; i++) {
+        if (String(b.id[i]).startsWith(q) || b.address[i].toLowerCase().includes(q)) hits.push(i);
+      }
+      hits.sort((a, c) => buildingCount(c) - buildingCount(a));
+      list.innerHTML = hits.slice(0, 12).map(i => `<option value="${b.id[i]} — ${esc(b.address[i])}"></option>`).join("");
     });
     $("#history-mode").onchange = renderHistory;
     $("#ev-match").onclick = () => evidencePreset("measure");
