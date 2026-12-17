@@ -1,0 +1,1 @@
+{"fields":["violationid","class","inspectiondate","open","currentstatus","currentstatusdate","novtype","ordernumber","apartment","story","novissueddate","novdescription"],"shards":4096}
